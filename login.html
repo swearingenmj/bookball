@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>BOOKBALL</title>
+  <title>BOOKBALL - Login</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Lora:wght@400;500&display=swap" rel="stylesheet">
@@ -59,14 +59,6 @@
       text-align: center;
     }
 
-    h2 {
-      font-family: 'Lora', serif;
-      font-size: 24px;
-      font-weight: 600;
-      color: #8b6f47;
-      margin-bottom: 1.5rem;
-    }
-
     .subtitle {
       text-align: center;
       color: #a89080;
@@ -79,7 +71,6 @@
       display: none;
     }
 
-    /* Form Styles */
     .form-group {
       margin-bottom: 1.75rem;
     }
@@ -144,10 +135,6 @@
       transform: translateY(-2px);
     }
 
-    .btn-primary:active {
-      transform: translateY(0);
-    }
-
     .btn-secondary {
       background-color: transparent;
       border: 2px solid #e8d5c4;
@@ -161,16 +148,6 @@
       color: #8b6f47;
     }
 
-    .btn-small {
-      width: auto;
-      padding: 6px 12px;
-      font-size: 13px;
-      background: linear-gradient(135deg, #d4a574 0%, #c9986a 100%);
-      color: white;
-      display: inline-block;
-      margin-right: 6px;
-    }
-
     .btn-admin-toggle {
       padding: 6px 12px;
       font-size: 13px;
@@ -179,10 +156,6 @@
       display: inline-block;
       margin-right: 6px;
       width: auto;
-    }
-
-    .btn-admin-toggle:hover {
-      background: linear-gradient(135deg, #7e57c2 0%, #6a4fb8 100%);
     }
 
     .btn-danger {
@@ -194,10 +167,6 @@
       display: inline-block;
     }
 
-    .btn-danger:hover {
-      background: linear-gradient(135deg, #ef5350 0%, #f44336 100%);
-    }
-
     .error {
       padding: 12px 16px;
       background: linear-gradient(135deg, #fce4ec 0%, #f8bbd0 100%);
@@ -206,7 +175,6 @@
       border-radius: 12px;
       font-size: 14px;
       margin-bottom: 1rem;
-      animation: shake 0.3s ease;
     }
 
     .success {
@@ -219,12 +187,6 @@
       margin-bottom: 1rem;
     }
 
-    @keyframes shake {
-      0%, 100% { transform: translateX(0); }
-      25% { transform: translateX(-5px); }
-      75% { transform: translateX(5px); }
-    }
-
     .help-text {
       text-align: center;
       color: #a89080;
@@ -233,65 +195,6 @@
       line-height: 1.6;
     }
 
-    /* Dashboard */
-    .user-header {
-      text-align: center;
-      margin-bottom: 2rem;
-      animation: fadeIn 0.5s ease-out;
-    }
-
-    @keyframes fadeIn {
-      from { opacity: 0; }
-      to { opacity: 1; }
-    }
-
-    .avatar {
-      width: 80px;
-      height: 80px;
-      border-radius: 50%;
-      background: linear-gradient(135deg, #d4a574 0%, #c9986a 100%);
-      color: white;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-weight: 600;
-      font-size: 32px;
-      margin: 0 auto 1.5rem;
-      box-shadow: 0 4px 15px rgba(212, 165, 116, 0.3);
-    }
-
-    .avatar.admin {
-      background: linear-gradient(135deg, #9575cd 0%, #7e57c2 100%);
-    }
-
-    .user-info h2 {
-      margin: 0 0 6px 0;
-      font-family: 'Lora', serif;
-      font-size: 24px;
-      color: #8b6f47;
-      font-weight: 600;
-    }
-
-    .user-info p {
-      margin: 0;
-      font-size: 15px;
-      color: #a89080;
-    }
-
-    .divider {
-      border-top: 1px solid #e8d5c4;
-      padding-top: 1.5rem;
-      margin-bottom: 1.5rem;
-    }
-
-    .info-text {
-      color: #a89080;
-      font-size: 15px;
-      margin-bottom: 1rem;
-      line-height: 1.6;
-    }
-
-    /* Admin Styles */
     .section {
       margin-bottom: 2.5rem;
     }
@@ -305,10 +208,6 @@
       border-bottom: 2px solid #e8d5c4;
     }
 
-    .user-list {
-      margin-top: 1rem;
-    }
-
     .user-item {
       background: #faf7f4;
       border: 1px solid #e8d5c4;
@@ -318,10 +217,6 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-    }
-
-    .user-item-info {
-      flex: 1;
     }
 
     .user-item-name {
@@ -383,6 +278,14 @@
       padding: 2rem 0;
       font-size: 14px;
     }
+
+    .btn-small {
+      padding: 6px 12px;
+      font-size: 13px;
+      background: linear-gradient(135deg, #d4a574 0%, #c9986a 100%);
+      color: white;
+      display: inline-block;
+    }
   </style>
 </head>
 <body>
@@ -411,35 +314,10 @@
       <p class="help-text">Contact an admin to create an account</p>
     </div>
 
-    <!-- User Dashboard Page -->
-    <div id="userDashboardPage" class="card hidden">
-      <div class="user-header">
-        <div class="avatar" id="userAvatar"></div>
-        <div class="user-info">
-          <h2 id="userDisplay"></h2>
-          <p>Welcome back</p>
-        </div>
-      </div>
-
-      <div class="divider">
-        <p class="info-text">You're logged in. Start tracking!</p>
-        <button type="button" id="userLogoutBtn" class="btn-secondary">Log out</button>
-      </div>
-    </div>
-
     <!-- Admin Dashboard Page -->
     <div id="adminDashboardPage" class="card hidden">
-      <div class="user-header">
-        <div class="avatar admin">👑</div>
-        <div class="user-info">
-          <h2 id="adminDisplay"></h2>
-          <p>Administrator Dashboard</p>
-        </div>
-      </div>
+      <h1 style="margin-bottom: 1rem;">Admin Dashboard</h1>
 
-      <div class="divider"></div>
-
-      <!-- Create User Section -->
       <div class="section">
         <div class="section-title">Create New User</div>
         <form id="createUserForm">
@@ -460,15 +338,13 @@
         </form>
       </div>
 
-      <!-- Users List Section -->
       <div class="section">
         <div class="section-title">All Users</div>
         <div id="usersList" class="user-list">
-          <div class="no-items">No users yet</div>
+          <div class="no-items">No users created yet</div>
         </div>
       </div>
 
-      <!-- Login Activity Section -->
       <div class="section">
         <div class="section-title">Login Activity</div>
         <div id="loginLog" class="log-list">
@@ -476,15 +352,12 @@
         </div>
       </div>
 
-      <div class="divider"></div>
       <button type="button" id="adminLogoutBtn" class="btn-secondary">Log out</button>
     </div>
   </div>
 
   <script>
-    // Get all DOM elements
     const loginPage = document.getElementById('loginPage');
-    const userDashboardPage = document.getElementById('userDashboardPage');
     const adminDashboardPage = document.getElementById('adminDashboardPage');
 
     const loginForm = document.getElementById('loginForm');
@@ -499,17 +372,11 @@
     const createUserMessage = document.getElementById('createUserMessage');
     const createSuccessMessage = document.getElementById('createSuccessMessage');
 
-    const userAvatar = document.getElementById('userAvatar');
-    const userDisplay = document.getElementById('userDisplay');
-    const adminDisplay = document.getElementById('adminDisplay');
     const usersList = document.getElementById('usersList');
     const loginLog = document.getElementById('loginLog');
 
-    // Button handlers
-    document.getElementById('userLogoutBtn').addEventListener('click', logout);
     document.getElementById('adminLogoutBtn').addEventListener('click', logout);
 
-    // Initialize with default admin user
     function initializeApp() {
       const users = loadUsers();
       if (Object.keys(users).length === 0) {
@@ -522,7 +389,6 @@
       }
     }
 
-    // Load data from localStorage
     function loadUsers() {
       const saved = localStorage.getItem('users');
       return saved ? JSON.parse(saved) : {};
@@ -541,34 +407,19 @@
       localStorage.setItem('loginLog', JSON.stringify(log));
     }
 
-    // Show/Hide pages
     function showLogin() {
       loginPage.classList.remove('hidden');
-      userDashboardPage.classList.add('hidden');
       adminDashboardPage.classList.add('hidden');
       loginForm.reset();
       loginErrorMessage.classList.add('hidden');
     }
 
-    function showUserDashboard(username) {
-      loginPage.classList.add('hidden');
-      userDashboardPage.classList.remove('hidden');
-      adminDashboardPage.classList.add('hidden');
-
-      userAvatar.textContent = username.charAt(0).toUpperCase();
-      userDisplay.textContent = username;
-    }
-
     function showAdminDashboard(username) {
       loginPage.classList.add('hidden');
-      userDashboardPage.classList.add('hidden');
       adminDashboardPage.classList.remove('hidden');
-
-      adminDisplay.textContent = username;
       refreshAdminDashboard();
     }
 
-    // Login Handler
     loginForm.addEventListener('submit', (e) => {
       e.preventDefault();
       loginErrorMessage.classList.add('hidden');
@@ -584,7 +435,6 @@
       const users = loadUsers();
 
       if (users[username] && users[username].password === password) {
-        // Log the login
         const log = loadLoginLog();
         log.push({
           username: username,
@@ -593,24 +443,22 @@
         });
         saveLoginLog(log);
 
-        // Store session
         localStorage.setItem('session', JSON.stringify({
           username: username,
           isAdmin: users[username].isAdmin || false
         }));
 
-        // Show appropriate dashboard
         if (users[username].isAdmin) {
           showAdminDashboard(username);
         } else {
-          showUserDashboard(username);
+          // Redirect non-admin users to dashboard
+          window.location.href = 'dashboard.html';
         }
       } else {
         showLoginError('Invalid username or password');
       }
     });
 
-    // Create User Handler
     createUserForm.addEventListener('submit', (e) => {
       e.preventDefault();
       createUserMessage.classList.add('hidden');
@@ -643,7 +491,6 @@
       };
       saveUsers(users);
 
-      // Log the user creation
       const log = loadLoginLog();
       log.push({
         username: username,
@@ -657,12 +504,10 @@
       refreshAdminDashboard();
     });
 
-    // Refresh admin dashboard
     function refreshAdminDashboard() {
       const users = loadUsers();
       const log = loadLoginLog();
 
-      // Display users
       if (Object.keys(users).length === 0) {
         usersList.innerHTML = '<div class="no-items">No users created yet</div>';
       } else {
@@ -674,20 +519,19 @@
 
           return `
             <div class="user-item">
-              <div class="user-item-info">
+              <div>
                 <div class="user-item-name">${username}${adminFlag}</div>
                 <div class="user-item-meta">Created: ${data.createdAt}</div>
               </div>
               <div class="user-item-actions">
                 ${adminBtn}
-                <button class="btn-danger" onclick="deleteUser('${username}')">Delete</button>
+                <button class="btn-danger" onclick="deleteUser('${username}')" style="padding: 6px 12px; font-size: 13px; width: auto;">Delete</button>
               </div>
             </div>
           `;
         }).join('');
       }
 
-      // Display login log (newest first)
       if (log.length === 0) {
         loginLog.innerHTML = '<div class="no-items">No login activity yet</div>';
       } else {
@@ -700,13 +544,11 @@
       }
     }
 
-    // Toggle admin access
     function toggleAdminAccess(username, makeAdmin) {
       const users = loadUsers();
       users[username].isAdmin = makeAdmin;
       saveUsers(users);
 
-      // Log the action
       const log = loadLoginLog();
       log.push({
         username: username,
@@ -718,14 +560,12 @@
       refreshAdminDashboard();
     }
 
-    // Delete user
     function deleteUser(username) {
       if (confirm(`Are you sure you want to delete user "${username}"?`)) {
         const users = loadUsers();
         delete users[username];
         saveUsers(users);
 
-        // Log the deletion
         const log = loadLoginLog();
         log.push({
           username: username,
@@ -738,7 +578,6 @@
       }
     }
 
-    // Error/Success messages
     function showLoginError(msg) {
       loginErrorMessage.textContent = msg;
       loginErrorMessage.classList.remove('hidden');
@@ -756,13 +595,11 @@
       createUserMessage.classList.add('hidden');
     }
 
-    // Logout
     function logout() {
       localStorage.removeItem('session');
       showLogin();
     }
 
-    // Check session on page load
     function checkSession() {
       const session = localStorage.getItem('session');
       if (session) {
@@ -770,12 +607,11 @@
         if (user.isAdmin) {
           showAdminDashboard(user.username);
         } else {
-          showUserDashboard(user.username);
+          window.location.href = 'dashboard.html';
         }
       }
     }
 
-    // Initialize
     initializeApp();
     checkSession();
   </script>
