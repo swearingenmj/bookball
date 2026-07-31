@@ -156,6 +156,9 @@
       display: inline-block;
       margin-right: 6px;
       width: auto;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
     }
 
     .btn-danger {
@@ -165,6 +168,9 @@
       padding: 6px 12px;
       width: auto;
       display: inline-block;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
     }
 
     .error {
@@ -278,14 +284,6 @@
       padding: 2rem 0;
       font-size: 14px;
     }
-
-    .btn-small {
-      padding: 6px 12px;
-      font-size: 13px;
-      background: linear-gradient(135deg, #d4a574 0%, #c9986a 100%);
-      color: white;
-      display: inline-block;
-    }
   </style>
 </head>
 <body>
@@ -341,14 +339,14 @@
       <div class="section">
         <div class="section-title">All Users</div>
         <div id="usersList" class="user-list">
-          <div class="no-items">No users created yet</div>
+          <div class="no-items">Loading users...</div>
         </div>
       </div>
 
       <div class="section">
         <div class="section-title">Login Activity</div>
         <div id="loginLog" class="log-list">
-          <div class="no-items">No login activity yet</div>
+          <div class="no-items">No activity yet</div>
         </div>
       </div>
 
@@ -357,6 +355,8 @@
   </div>
 
   <script>
+    const API_URL = '/.netlify/functions/api';
+
     const loginPage = document.getElementById('loginPage');
     const adminDashboardPage = document.getElementById('adminDashboardPage');
 
@@ -377,34 +377,18 @@
 
     document.getElementById('adminLogoutBtn').addEventListener('click', logout);
 
-    function initializeApp() {
-      const users = loadUsers();
-      if (Object.keys(users).length === 0) {
-        users['melissa'] = {
-          password: 'password123',
-          createdAt: new Date().toLocaleString(),
-          isAdmin: true
-        };
-        saveUsers(users);
+    async function callAPI(action, data = {}) {
+      try {
+        const response = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action, ...data })
+        });
+        return await response.json();
+      } catch (error) {
+        console.error('API Error:', error);
+        throw error;
       }
-    }
-
-    function loadUsers() {
-      const saved = localStorage.getItem('users');
-      return saved ? JSON.parse(saved) : {};
-    }
-
-    function saveUsers(users) {
-      localStorage.setItem('users', JSON.stringify(users));
-    }
-
-    function loadLoginLog() {
-      const saved = localStorage.getItem('loginLog');
-      return saved ? JSON.parse(saved) : [];
-    }
-
-    function saveLoginLog(log) {
-      localStorage.setItem('loginLog', JSON.stringify(log));
     }
 
     function showLogin() {
@@ -414,13 +398,13 @@
       loginErrorMessage.classList.add('hidden');
     }
 
-    function showAdminDashboard(username) {
+    async function showAdminDashboard(username) {
       loginPage.classList.add('hidden');
       adminDashboardPage.classList.remove('hidden');
-      refreshAdminDashboard();
+      await refreshAdminDashboard();
     }
 
-    loginForm.addEventListener('submit', (e) => {
+    loginForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       loginErrorMessage.classList.add('hidden');
 
@@ -432,34 +416,30 @@
         return;
       }
 
-      const users = loadUsers();
+      try {
+        const result = await callAPI('login', { username, password });
 
-      if (users[username] && users[username].password === password) {
-        const log = loadLoginLog();
-        log.push({
-          username: username,
-          timestamp: new Date().toLocaleString(),
-          action: users[username].isAdmin ? 'admin_login' : 'login'
-        });
-        saveLoginLog(log);
+        if (result.error) {
+          showLoginError(result.error);
+          return;
+        }
 
         localStorage.setItem('session', JSON.stringify({
-          username: username,
-          isAdmin: users[username].isAdmin || false
+          username: result.username,
+          isAdmin: result.isAdmin || false
         }));
 
-        if (users[username].isAdmin) {
-          showAdminDashboard(username);
+        if (result.isAdmin) {
+          await showAdminDashboard(result.username);
         } else {
-          // Redirect non-admin users to dashboard
           window.location.href = 'dashboard.html';
         }
-      } else {
-        showLoginError('Invalid username or password');
+      } catch (error) {
+        showLoginError('Login failed. Please try again.');
       }
     });
 
-    createUserForm.addEventListener('submit', (e) => {
+    createUserForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       createUserMessage.classList.add('hidden');
       createSuccessMessage.classList.add('hidden');
@@ -477,104 +457,47 @@
         return;
       }
 
-      const users = loadUsers();
+      try {
+        const result = await callAPI('createUser', { username, password });
 
-      if (users[username]) {
-        showCreateUserError('Username already exists');
-        return;
+        if (result.error) {
+          showCreateUserError(result.error);
+          return;
+        }
+
+        showCreateUserSuccess('User created successfully!');
+        createUserForm.reset();
+        await refreshAdminDashboard();
+      } catch (error) {
+        showCreateUserError('Failed to create user. Please try again.');
       }
-
-      users[username] = {
-        password,
-        createdAt: new Date().toLocaleString(),
-        isAdmin: false
-      };
-      saveUsers(users);
-
-      const log = loadLoginLog();
-      log.push({
-        username: username,
-        timestamp: new Date().toLocaleString(),
-        action: 'account_created'
-      });
-      saveLoginLog(log);
-
-      showCreateUserSuccess('User created successfully!');
-      createUserForm.reset();
-      refreshAdminDashboard();
     });
 
-    function refreshAdminDashboard() {
-      const users = loadUsers();
-      const log = loadLoginLog();
+    async function refreshAdminDashboard() {
+      try {
+        const users = await callAPI('getUsers');
+        
+        if (Array.isArray(users) && users.length > 0) {
+          usersList.innerHTML = users.map(user => {
+            const adminFlag = user.isAdmin ? '<span class="admin-badge">ADMIN</span>' : '';
+            const adminBtn = user.isAdmin
+              ? `<button class="btn-admin-toggle" onclick="alert('Admin toggle not implemented in this version')">Manage</button>`
+              : `<button class="btn-admin-toggle" onclick="alert('Admin toggle not implemented in this version')">Manage</button>`;
 
-      if (Object.keys(users).length === 0) {
-        usersList.innerHTML = '<div class="no-items">No users created yet</div>';
-      } else {
-        usersList.innerHTML = Object.entries(users).map(([username, data]) => {
-          const adminFlag = data.isAdmin ? '<span class="admin-badge">ADMIN</span>' : '';
-          const adminBtn = data.isAdmin
-            ? `<button class="btn-admin-toggle" onclick="toggleAdminAccess('${username}', false)">Remove Admin</button>`
-            : `<button class="btn-admin-toggle" onclick="toggleAdminAccess('${username}', true)">Make Admin</button>`;
-
-          return `
-            <div class="user-item">
-              <div>
-                <div class="user-item-name">${username}${adminFlag}</div>
-                <div class="user-item-meta">Created: ${data.createdAt}</div>
+            return `
+              <div class="user-item">
+                <div>
+                  <div class="user-item-name">${user.username}${adminFlag}</div>
+                  <div class="user-item-meta">Created: ${user.createdAt}</div>
+                </div>
               </div>
-              <div class="user-item-actions">
-                ${adminBtn}
-                <button class="btn-danger" onclick="deleteUser('${username}')" style="padding: 6px 12px; font-size: 13px; width: auto;">Delete</button>
-              </div>
-            </div>
-          `;
-        }).join('');
-      }
-
-      if (log.length === 0) {
-        loginLog.innerHTML = '<div class="no-items">No login activity yet</div>';
-      } else {
-        loginLog.innerHTML = log.slice().reverse().map(entry => `
-          <div class="log-item">
-            <div class="log-time">${entry.timestamp}</div>
-            <div class="log-user">${entry.username} - ${entry.action.replace(/_/g, ' ')}</div>
-          </div>
-        `).join('');
-      }
-    }
-
-    function toggleAdminAccess(username, makeAdmin) {
-      const users = loadUsers();
-      users[username].isAdmin = makeAdmin;
-      saveUsers(users);
-
-      const log = loadLoginLog();
-      log.push({
-        username: username,
-        timestamp: new Date().toLocaleString(),
-        action: makeAdmin ? 'admin_access_granted' : 'admin_access_removed'
-      });
-      saveLoginLog(log);
-
-      refreshAdminDashboard();
-    }
-
-    function deleteUser(username) {
-      if (confirm(`Are you sure you want to delete user "${username}"?`)) {
-        const users = loadUsers();
-        delete users[username];
-        saveUsers(users);
-
-        const log = loadLoginLog();
-        log.push({
-          username: username,
-          timestamp: new Date().toLocaleString(),
-          action: 'account_deleted'
-        });
-        saveLoginLog(log);
-
-        refreshAdminDashboard();
+            `;
+          }).join('');
+        } else {
+          usersList.innerHTML = '<div class="no-items">No users yet</div>';
+        }
+      } catch (error) {
+        console.error('Failed to load users:', error);
       }
     }
 
@@ -612,7 +535,6 @@
       }
     }
 
-    initializeApp();
     checkSession();
   </script>
 </body>
