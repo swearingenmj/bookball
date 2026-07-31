@@ -1,39 +1,26 @@
 const { MongoClient } = require('mongodb');
+const bcrypt = require('bcrypt');
 
-// MongoDB connection (will be set via environment variable on Netlify)
-const MONGO_URI = process.env.MONGODB_URI;
+const MONGODB_URI = process.env.MONGODB_URI;
+const SALT_ROUNDS = 10;
+
 let cachedClient = null;
 
-async function connectToDatabase() {
-  if (cachedClient) {
-    return cachedClient;
-  }
+async function connectDB() {
+  if (cachedClient) return cachedClient;
   
-  const client = new MongoClient(MONGO_URI);
+  const client = new MongoClient(MONGODB_URI);
   await client.connect();
   cachedClient = client;
   return client;
 }
 
-async function getDatabase() {
-  const client = await connectToDatabase();
+async function getDB() {
+  const client = await connectDB();
   return client.db('bookball');
 }
 
-// Helper to calculate points
-function calculatePoints(pages, hasCategory) {
-  let points = 0.25 + (pages * 0.005);
-  if (hasCategory) {
-    points += 5;
-  }
-  return Math.round(points * 100) / 100;
-}
-
-// API Handler
-exports.handler = async (event, context) => {
-  context.callbackWaitsForEmptyEventLoop = false;
-
-  // Enable CORS
+exports.handler = async (event) => {
   const headers = {
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Headers': 'Content-Type',
@@ -41,237 +28,284 @@ exports.handler = async (event, context) => {
   };
 
   if (event.httpMethod === 'OPTIONS') {
-    return { statusCode: 200, headers };
+    return { statusCode: 200, headers, body: '' };
   }
 
   try {
-    const db = await getDatabase();
-    const body = JSON.parse(event.body || '{}');
-    const action = body.action;
+    const { action, ...data } = JSON.parse(event.body || '{}');
 
-    // LOGIN - Check username and password
-    if (action === 'login') {
-      const { username, password } = body;
-      const usersCollection = db.collection('users');
-      const user = await usersCollection.findOne({ username });
+    let result;
 
-      if (!user || user.password !== password) {
-        return {
-          statusCode: 401,
-          headers,
-          body: JSON.stringify({ error: 'Invalid credentials' })
-        };
-      }
-
-      // Log login activity
-      const logsCollection = db.collection('logs');
-      await logsCollection.insertOne({
-        username,
-        timestamp: new Date().toLocaleString(),
-        action: user.isAdmin ? 'admin_login' : 'login'
-      });
-
-      return {
-        statusCode: 200,
-        headers,
-        body: JSON.stringify({
-          success: true,
-          username: user.username,
-          isAdmin: user.isAdmin || false
-        })
-      };
-    }
-
-    // CREATE USER - Admin only
-    if (action === 'createUser') {
-      const { username, password } = body;
-      const usersCollection = db.collection('users');
-
-      const existing = await usersCollection.findOne({ username });
-      if (existing) {
+    switch (action) {
+      case 'login':
+        result = await handleLogin(data);
+        break;
+      case 'createUser':
+        result = await handleCreateUser(data);
+        break;
+      case 'getUsers':
+        result = await handleGetUsers();
+        break;
+      case 'updateUser':
+        result = await handleUpdateUser(data);
+        break;
+      case 'deleteUser':
+        result = await handleDeleteUser(data);
+        break;
+      case 'addBook':
+        result = await handleAddBook(data);
+        break;
+      case 'getUserBooks':
+        result = await handleGetUserBooks(data);
+        break;
+      case 'getAllBooks':
+        result = await handleGetAllBooks();
+        break;
+      case 'getLeaderboard':
+        result = await handleGetLeaderboard();
+        break;
+      case 'deleteBook':
+        result = await handleDeleteBook(data);
+        break;
+      default:
         return {
           statusCode: 400,
           headers,
-          body: JSON.stringify({ error: 'Username already exists' })
+          body: JSON.stringify({ error: 'Unknown action' })
         };
-      }
-
-      await usersCollection.insertOne({
-        username,
-        password,
-        isAdmin: false,
-        createdAt: new Date().toLocaleString()
-      });
-
-      const logsCollection = db.collection('logs');
-      await logsCollection.insertOne({
-        username,
-        timestamp: new Date().toLocaleString(),
-        action: 'account_created'
-      });
-
-      return {
-        statusCode: 201,
-        headers,
-        body: JSON.stringify({ success: true, message: 'User created' })
-      };
     }
 
-    // GET USERS - Admin only
-    if (action === 'getUsers') {
-      const usersCollection = db.collection('users');
-      const users = await usersCollection.find({}).toArray();
-      const usersList = users.map(u => ({
-        username: u.username,
-        isAdmin: u.isAdmin || false,
-        createdAt: u.createdAt
-      }));
-
-      return {
-        statusCode: 200,
-        headers,
-        body: JSON.stringify(usersList)
-      };
-    }
-
-    // ADD BOOK
-    if (action === 'addBook') {
-      const { reader, title, author, pages, category, isAudiobook, isGraphicNovel } = body;
-      const booksCollection = db.collection('books');
-
-      const points = calculatePoints(pages, !!category);
-
-      await booksCollection.insertOne({
-        reader,
-        title,
-        author,
-        pages: parseInt(pages),
-        category: category || null,
-        isAudiobook: !!isAudiobook,
-        isGraphicNovel: !!isGraphicNovel,
-        points,
-        dateAdded: new Date().toLocaleString()
-      });
-
-      return {
-        statusCode: 201,
-        headers,
-        body: JSON.stringify({ success: true, message: 'Book added' })
-      };
-    }
-
-    // GET USER BOOKS
-    if (action === 'getUserBooks') {
-      const { reader } = body;
-      const booksCollection = db.collection('books');
-      const books = await booksCollection.find({ reader }).sort({ dateAdded: -1 }).toArray();
-
-      return {
-        statusCode: 200,
-        headers,
-        body: JSON.stringify(books)
-      };
-    }
-
-    // GET ALL BOOKS
-    if (action === 'getAllBooks') {
-      const booksCollection = db.collection('books');
-      const books = await booksCollection.find({}).sort({ dateAdded: -1 }).toArray();
-
-      return {
-        statusCode: 200,
-        headers,
-        body: JSON.stringify(books)
-      };
-    }
-
-    // EDIT BOOK
-    if (action === 'editBook') {
-      const { bookId, title, author, pages, category, isAudiobook, isGraphicNovel } = body;
-      const booksCollection = db.collection('books');
-      const { ObjectId } = require('mongodb');
-
-      const points = calculatePoints(pages, !!category);
-
-      await booksCollection.updateOne(
-        { _id: new ObjectId(bookId) },
-        {
-          $set: {
-            title,
-            author,
-            pages: parseInt(pages),
-            category: category || null,
-            isAudiobook: !!isAudiobook,
-            isGraphicNovel: !!isGraphicNovel,
-            points
-          }
-        }
-      );
-
-      return {
-        statusCode: 200,
-        headers,
-        body: JSON.stringify({ success: true, message: 'Book updated' })
-      };
-    }
-
-    // DELETE BOOK
-    if (action === 'deleteBook') {
-      const { bookId } = body;
-      const booksCollection = db.collection('books');
-      const { ObjectId } = require('mongodb');
-
-      await booksCollection.deleteOne({ _id: new ObjectId(bookId) });
-
-      return {
-        statusCode: 200,
-        headers,
-        body: JSON.stringify({ success: true, message: 'Book deleted' })
-      };
-    }
-
-    // GET LEADERBOARD
-    if (action === 'getLeaderboard') {
-      const booksCollection = db.collection('books');
-      const books = await booksCollection.find({}).toArray();
-
-      const stats = {};
-      books.forEach(book => {
-        if (!stats[book.reader]) {
-          stats[book.reader] = {
-            username: book.reader,
-            points: 0,
-            booksCount: 0,
-            pagesCount: 0
-          };
-        }
-        stats[book.reader].points += book.points;
-        stats[book.reader].booksCount += 1;
-        stats[book.reader].pagesCount += book.pages;
-      });
-
-      const leaderboard = Object.values(stats).sort((a, b) => b.points - a.points);
-
-      return {
-        statusCode: 200,
-        headers,
-        body: JSON.stringify(leaderboard)
-      };
-    }
-
-    // INVALID ACTION
     return {
-      statusCode: 400,
+      statusCode: 200,
       headers,
-      body: JSON.stringify({ error: 'Invalid action' })
+      body: JSON.stringify(result)
     };
-
   } catch (error) {
     console.error('Error:', error);
     return {
       statusCode: 500,
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify({ error: error.message })
     };
   }
 };
+
+async function handleLogin({ username, password }) {
+  if (!username || !password) {
+    return { error: 'Username and password required' };
+  }
+
+  const db = await getDB();
+  const user = await db.collection('users').findOne({ username });
+
+  if (!user) {
+    return { error: 'Invalid username or password' };
+  }
+
+  const passwordMatch = await bcrypt.compare(password, user.passwordHash);
+  if (!passwordMatch) {
+    return { error: 'Invalid username or password' };
+  }
+
+  // Log the login
+  await db.collection('loginLog').insertOne({
+    username,
+    timestamp: new Date(),
+    ip: 'logged'
+  });
+
+  return {
+    username: user.username,
+    isAdmin: user.isAdmin || false
+  };
+}
+
+async function handleCreateUser({ username, password, isAdmin = false }) {
+  if (!username || !password) {
+    return { error: 'Username and password required' };
+  }
+
+  if (username.length < 3) {
+    return { error: 'Username must be at least 3 characters' };
+  }
+
+  const db = await getDB();
+  const existing = await db.collection('users').findOne({ username });
+
+  if (existing) {
+    return { error: 'Username already exists' };
+  }
+
+  const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
+
+  await db.collection('users').insertOne({
+    username,
+    passwordHash,
+    isAdmin,
+    createdAt: new Date().toISOString()
+  });
+
+  return { success: true, username };
+}
+
+async function handleUpdateUser({ username, newPassword, isAdmin }) {
+  if (!username) {
+    return { error: 'Username required' };
+  }
+
+  const db = await getDB();
+  const user = await db.collection('users').findOne({ username });
+
+  if (!user) {
+    return { error: 'User not found' };
+  }
+
+  const updateData = {};
+
+  if (newPassword) {
+    updateData.passwordHash = await bcrypt.hash(newPassword, SALT_ROUNDS);
+  }
+
+  if (isAdmin !== undefined) {
+    updateData.isAdmin = isAdmin;
+  }
+
+  if (Object.keys(updateData).length === 0) {
+    return { error: 'No updates provided' };
+  }
+
+  await db.collection('users').updateOne(
+    { username },
+    { $set: updateData }
+  );
+
+  return { success: true, username };
+}
+
+async function handleDeleteUser({ username }) {
+  if (!username) {
+    return { error: 'Username required' };
+  }
+
+  const db = await getDB();
+  await db.collection('users').deleteOne({ username });
+
+  return { success: true };
+}
+
+async function handleGetUsers() {
+  const db = await getDB();
+  const users = await db
+    .collection('users')
+    .find({}, { projection: { passwordHash: 0 } })
+    .toArray();
+
+  return users.map(user => ({
+    username: user.username,
+    isAdmin: user.isAdmin || false,
+    createdAt: user.createdAt || 'N/A'
+  }));
+}
+
+async function handleAddBook({
+  reader,
+  title,
+  author,
+  pages,
+  category,
+  isAudiobook,
+  isGraphicNovel
+}) {
+  if (!reader || !title || !author || !pages) {
+    return { error: 'Missing required fields' };
+  }
+
+  const db = await getDB();
+  let points = 0.25 + pages * 0.005;
+  if (category) points += 5;
+
+  const book = {
+    reader,
+    title,
+    author,
+    pages: parseInt(pages),
+    category: category || null,
+    isAudiobook: isAudiobook || false,
+    isGraphicNovel: isGraphicNovel || false,
+    points: Math.round(points * 100) / 100,
+    addedAt: new Date().toISOString()
+  };
+
+  const result = await db.collection('books').insertOne(book);
+
+  return { success: true, bookId: result.insertedId };
+}
+
+async function handleGetUserBooks({ reader }) {
+  if (!reader) {
+    return { error: 'Reader required' };
+  }
+
+  const db = await getDB();
+  const books = await db
+    .collection('books')
+    .find({ reader })
+    .sort({ addedAt: -1 })
+    .toArray();
+
+  return books;
+}
+
+async function handleGetAllBooks() {
+  const db = await getDB();
+  const books = await db
+    .collection('books')
+    .find({})
+    .sort({ addedAt: -1 })
+    .toArray();
+
+  return books;
+}
+
+async function handleGetLeaderboard() {
+  const db = await getDB();
+
+  const leaderboard = await db
+    .collection('books')
+    .aggregate([
+      {
+        $group: {
+          _id: '$reader',
+          points: { $sum: '$points' },
+          booksCount: { $sum: 1 },
+          pagesCount: { $sum: '$pages' }
+        }
+      },
+      {
+        $sort: { points: -1 }
+      }
+    ])
+    .toArray();
+
+  return leaderboard.map(item => ({
+    username: item._id,
+    points: Math.round(item.points * 100) / 100,
+    booksCount: item.booksCount,
+    pagesCount: item.pagesCount
+  }));
+}
+
+async function handleDeleteBook({ bookId }) {
+  if (!bookId) {
+    return { error: 'Book ID required' };
+  }
+
+  const db = await getDB();
+  const { ObjectId } = require('mongodb');
+
+  await db.collection('books').deleteOne({
+    _id: new ObjectId(bookId)
+  });
+
+  return { success: true };
+}
