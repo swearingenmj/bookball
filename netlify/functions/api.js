@@ -1,8 +1,24 @@
 const { MongoClient } = require('mongodb');
 const bcrypt = require('bcrypt');
+const crypto = require('crypto');
+const nodemailer = require('nodemailer');
 
 const MONGODB_URI = process.env.MONGODB_URI;
 const SALT_ROUNDS = 10;
+const RESET_TOKEN_MINUTES = 60;
+const SITE_URL = process.env.URL || 'http://localhost:8888';
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// Names show on the leaderboard, so keep them to plain characters
+const NAME_PATTERN = /^[A-Za-z0-9 .'-]{2,30}$/;
+
+function normalizeEmail(email) {
+  return (email || '').trim().toLowerCase();
+}
+
+function hashToken(token) {
+  return crypto.createHash('sha256').update(token).digest('hex');
+}
 
 let cachedClient = null;
 
@@ -39,6 +55,15 @@ exports.handler = async (event) => {
     switch (action) {
       case 'login':
         result = await handleLogin(data);
+        break;
+      case 'signup':
+        result = await handleSignup(data);
+        break;
+      case 'requestPasswordReset':
+        result = await handleRequestPasswordReset(data);
+        break;
+      case 'resetPassword':
+        result = await handleResetPassword(data);
         break;
       case 'createUser':
         result = await handleCreateUser(data);
@@ -90,26 +115,27 @@ exports.handler = async (event) => {
   }
 };
 
-async function handleLogin({ username, password }) {
-  if (!username || !password) {
-    return { error: 'Username and password required' };
+async function handleLogin({ email, password }) {
+  email = normalizeEmail(email);
+  if (!email || !password) {
+    return { error: 'Email and password required' };
   }
 
   const db = await getDB();
-  const user = await db.collection('users').findOne({ username });
+  const user = await db.collection('users').findOne({ email });
 
   if (!user) {
-    return { error: 'Invalid username or password' };
+    return { error: 'Invalid email or password' };
   }
 
   const passwordMatch = await bcrypt.compare(password, user.passwordHash);
   if (!passwordMatch) {
-    return { error: 'Invalid username or password' };
+    return { error: 'Invalid email or password' };
   }
 
   // Log the login
   await db.collection('loginLog').insertOne({
-    username,
+    username: user.username,
     timestamp: new Date(),
     ip: 'logged'
   });
@@ -120,9 +146,117 @@ async function handleLogin({ username, password }) {
   };
 }
 
-async function handleCreateUser({ username, password, isAdmin = false }) {
-  if (!username || !password) {
-    return { error: 'Username and password required' };
+async function handleSignup({ name, email, password }) {
+  name = (name || '').trim();
+  email = normalizeEmail(email);
+
+  if (!name || !email || !password) {
+    return { error: 'Name, email and password are required' };
+  }
+  if (!NAME_PATTERN.test(name)) {
+    return { error: 'Name must be 2-30 characters: letters, numbers, spaces, periods, apostrophes or hyphens' };
+  }
+  if (!EMAIL_PATTERN.test(email)) {
+    return { error: 'Enter a valid email address' };
+  }
+  if (password.length < 8) {
+    return { error: 'Password must be at least 8 characters' };
+  }
+
+  const db = await getDB();
+  if (await db.collection('users').findOne({ email })) {
+    return { error: 'An account with that email already exists' };
+  }
+  if (await db.collection('users').findOne({ username: name })) {
+    return { error: 'That name is already taken. Try adding a last initial.' };
+  }
+
+  const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
+
+  // Public sign-ups are never admins
+  await db.collection('users').insertOne({
+    username: name,
+    email,
+    passwordHash,
+    isAdmin: false,
+    createdAt: new Date().toISOString()
+  });
+
+  return { username: name, isAdmin: false };
+}
+
+async function handleRequestPasswordReset({ email }) {
+  email = normalizeEmail(email);
+  // Same reply whether or not the account exists, so the form can't be used to look up members
+  const reply = { success: true };
+
+  if (!EMAIL_PATTERN.test(email)) return reply;
+
+  const db = await getDB();
+  const user = await db.collection('users').findOne({ email });
+  if (!user) return reply;
+
+  const token = crypto.randomBytes(32).toString('hex');
+  await db.collection('passwordResets').insertOne({
+    email,
+    tokenHash: hashToken(token),
+    expiresAt: new Date(Date.now() + RESET_TOKEN_MINUTES * 60 * 1000),
+    used: false
+  });
+
+  const link = `${SITE_URL}/reset-password.html?token=${token}`;
+  const transporter = nodemailer.createTransport({
+    service: 'gmail',
+    auth: {
+      user: process.env.EMAIL_USER,
+      pass: process.env.EMAIL_APP_PASSWORD
+    }
+  });
+
+  await transporter.sendMail({
+    from: `Bookball <${process.env.EMAIL_USER}>`,
+    to: email,
+    subject: 'Reset your Bookball password',
+    text: `Hi ${user.username},\n\nUse this link to set a new password. It expires in ${RESET_TOKEN_MINUTES} minutes:\n\n${link}\n\nIf you didn't ask for this, you can ignore this email.`
+  });
+
+  return reply;
+}
+
+async function handleResetPassword({ token, newPassword }) {
+  if (!token || !newPassword) {
+    return { error: 'Reset link and new password are required' };
+  }
+  if (newPassword.length < 8) {
+    return { error: 'Password must be at least 8 characters' };
+  }
+
+  const db = await getDB();
+  const reset = await db.collection('passwordResets').findOne({
+    tokenHash: hashToken(token),
+    used: false,
+    expiresAt: { $gt: new Date() }
+  });
+
+  if (!reset) {
+    return { error: 'This reset link is invalid or has expired. Request a new one.' };
+  }
+
+  const passwordHash = await bcrypt.hash(newPassword, SALT_ROUNDS);
+  await db.collection('users').updateOne({ email: reset.email }, { $set: { passwordHash } });
+  await db.collection('passwordResets').updateOne({ _id: reset._id }, { $set: { used: true } });
+
+  return { success: true };
+}
+
+async function handleCreateUser({ username, email, password, isAdmin = false }) {
+  email = normalizeEmail(email);
+  if (!username || !email || !password) {
+    return { error: 'Name, email and password required' };
+  }
+
+  if (!EMAIL_PATTERN.test(email)) {
+    return { error: 'Enter a valid email address' };
   }
 
   if (username.length < 3) {
@@ -133,13 +267,18 @@ async function handleCreateUser({ username, password, isAdmin = false }) {
   const existing = await db.collection('users').findOne({ username });
 
   if (existing) {
-    return { error: 'Username already exists' };
+    return { error: 'That name is already taken' };
+  }
+
+  if (await db.collection('users').findOne({ email })) {
+    return { error: 'An account with that email already exists' };
   }
 
   const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
 
   await db.collection('users').insertOne({
     username,
+    email,
     passwordHash,
     isAdmin,
     createdAt: new Date().toISOString()
@@ -202,6 +341,7 @@ async function handleGetUsers() {
 
   return users.map(user => ({
     username: user.username,
+    email: user.email || '',
     isAdmin: user.isAdmin || false,
     createdAt: user.createdAt || 'N/A'
   }));
