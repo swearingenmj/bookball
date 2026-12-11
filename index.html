@@ -85,6 +85,7 @@
     }
 
     input[type="text"],
+    input[type="email"],
     input[type="password"] {
       width: 100%;
       padding: 12px 16px;
@@ -98,6 +99,7 @@
     }
 
     input[type="text"]:focus,
+    input[type="email"]:focus,
     input[type="password"]:focus {
       outline: none;
       border-color: #d4a574;
@@ -106,6 +108,7 @@
     }
 
     input[type="text"]::placeholder,
+    input[type="email"]::placeholder,
     input[type="password"]::placeholder {
       color: #c4a892;
     }
@@ -206,6 +209,26 @@
       font-size: 13px;
       margin-top: 1.5rem;
       line-height: 1.6;
+    }
+
+    .auth-links {
+      text-align: center;
+      font-size: 14px;
+      color: #a89080;
+      margin-top: 1.75rem;
+      line-height: 2;
+    }
+
+    .auth-links a {
+      color: #8b6f47;
+      font-weight: 500;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    .auth-links a:hover,
+    .auth-links a:focus-visible {
+      color: #be8d60;
     }
 
     .section {
@@ -359,19 +382,22 @@
         <div id="loginErrorMessage" class="error hidden"></div>
 
         <div class="form-group">
-          <label for="username">Username</label>
-          <input type="text" id="username" placeholder="Enter your username" required>
+          <label for="email">Email</label>
+          <input type="email" id="email" placeholder="you@example.com" autocomplete="email" required>
         </div>
 
         <div class="form-group">
           <label for="password">Password</label>
-          <input type="password" id="password" placeholder="Enter your password" required>
+          <input type="password" id="password" placeholder="Enter your password" autocomplete="current-password" required>
         </div>
 
         <button type="submit" class="btn-primary">Log in</button>
       </form>
 
-      <p class="help-text">Contact an admin to create an account</p>
+      <div class="auth-links">
+        <div>New to Bookball? <a href="signup.html">Create an account</a></div>
+        <div><a href="reset-password.html">Forgot your password?</a></div>
+      </div>
     </div>
 
     <!-- User Dashboard Page -->
@@ -394,10 +420,14 @@
       <div class="section">
         <div class="section-title">Create New User</div>
         <div class="user-form">
-          <div class="form-row">
+          <div class="form-row full">
             <div class="form-group">
-              <label for="newUsername">Username</label>
-              <input type="text" id="newUsername" placeholder="Username" required>
+              <label for="newUsername">Name</label>
+              <input type="text" id="newUsername" placeholder="Name" required>
+            </div>
+            <div class="form-group">
+              <label for="newEmail">Email</label>
+              <input type="email" id="newEmail" placeholder="Email" required>
             </div>
             <div class="form-group">
               <label for="newPassword">Password</label>
@@ -461,7 +491,7 @@
     const adminDashboardPage = document.getElementById('adminDashboardPage');
 
     const loginForm = document.getElementById('loginForm');
-    const usernameInput = document.getElementById('username');
+    const emailInput = document.getElementById('email');
     const passwordInput = document.getElementById('password');
     const loginErrorMessage = document.getElementById('loginErrorMessage');
 
@@ -511,16 +541,16 @@
     async function handleLogin() {
       loginErrorMessage.classList.add('hidden');
 
-      const username = usernameInput.value.trim();
+      const email = emailInput.value.trim();
       const password = passwordInput.value.trim();
 
-      if (!username || !password) {
-        showLoginError('Username and password are required');
+      if (!email || !password) {
+        showLoginError('Email and password are required');
         return;
       }
 
       try {
-        const result = await callAPI('login', { username, password });
+        const result = await callAPI('login', { email, password });
 
         if (result.error) {
           showLoginError(result.error);
@@ -548,16 +578,17 @@
     // Create user handler
     async function handleCreateUser() {
       const username = document.getElementById('newUsername').value.trim();
+      const email = document.getElementById('newEmail').value.trim();
       const password = document.getElementById('newPassword').value.trim();
       const isAdmin = document.getElementById('newUserIsAdmin').checked;
 
-      if (!username || !password) {
-        showAdminMessage('Username and password are required', 'error');
+      if (!username || !email || !password) {
+        showAdminMessage('Name, email and password are required', 'error');
         return;
       }
 
       try {
-        const result = await callAPI('createUser', { username, password, isAdmin });
+        const result = await callAPI('createUser', { username, email, password, isAdmin });
 
         if (result.error) {
           showAdminMessage(result.error, 'error');
@@ -566,6 +597,7 @@
 
         showAdminMessage('User created successfully!', 'success');
         document.getElementById('newUsername').value = '';
+        document.getElementById('newEmail').value = '';
         document.getElementById('newPassword').value = '';
         document.getElementById('newUserIsAdmin').checked = false;
         await refreshUsersList();
@@ -639,6 +671,7 @@
               <div class="user-item">
                 <div>
                   <div class="user-item-name">${user.username}${adminBadge}</div>
+                  <div class="user-item-meta">${user.email || 'No email on file'}</div>
                   <div class="user-item-meta">Created: ${user.createdAt || 'N/A'}</div>
                 </div>
                 <div class="user-item-actions">
