@@ -172,6 +172,12 @@
           <input type="password" id="confirmPassword" placeholder="Type it again" autocomplete="new-password" required>
         </div>
 
+        <div class="form-group">
+          <label for="inviteCode">Invite code</label>
+          <input type="text" id="inviteCode" placeholder="From your book club" autocomplete="off" required>
+          <p class="hint">Ask the group if you don't have it.</p>
+        </div>
+
         <button type="submit" id="submitBtn">Create account</button>
       </form>
 
@@ -205,6 +211,7 @@
       const email = document.getElementById("email").value.trim();
       const password = document.getElementById("password").value;
       const confirmPassword = document.getElementById("confirmPassword").value;
+      const inviteCode = document.getElementById("inviteCode").value.trim();
 
       if (password !== confirmPassword) {
         showMessage("Passwords don't match", "error");
@@ -214,12 +221,13 @@
       const btn = document.getElementById("submitBtn");
       btn.disabled = true;
       try {
-        const result = await callAPI("signup", { name, email, password });
+        const result = await callAPI("signup", { name, email, password, inviteCode });
         if (result.error) {
           showMessage(result.error, "error");
           return;
         }
-        localStorage.setItem("session", JSON.stringify({ username: result.username, isAdmin: false }));
+        // The token proves to the server who is logged in
+        localStorage.setItem("session", JSON.stringify({ username: result.username, token: result.token }));
         window.location.href = "dashboard.html";
       } catch (err) {
         showMessage("Couldn't create your account. Check your connection and try again.", "error");

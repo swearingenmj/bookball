@@ -594,15 +594,27 @@
   <script>
     const API_URL = '/.netlify/functions/api';
     let currentUser = null;
+    let sessionToken = null;
 
+    // Returns false (and sends the person to the login page) if there's no valid session
     function getCurrentUser() {
-      const session = localStorage.getItem('session');
-      if (session) {
-        const user = JSON.parse(session);
-        currentUser = user.username;
-      } else {
-        window.location.href = 'index.html';
+      try {
+        const session = JSON.parse(localStorage.getItem('session'));
+        if (session && session.token) {
+          currentUser = session.username;
+          sessionToken = session.token;
+          return true;
+        }
+      } catch (error) {
+        // Unreadable session, fall through to log out
       }
+      goToLogin();
+      return false;
+    }
+
+    function goToLogin() {
+      localStorage.removeItem('session');
+      window.location.href = 'index.html';
     }
 
     async function callAPI(action, data = {}) {
@@ -610,13 +622,30 @@
         const response = await fetch(API_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action, ...data })
+          body: JSON.stringify({ action, token: sessionToken, ...data })
         });
+
+        // Session expired or was signed out elsewhere
+        if (response.status === 401) {
+          goToLogin();
+          throw new Error('Not logged in');
+        }
+
         return await response.json();
       } catch (error) {
         console.error('API Error:', error);
         throw error;
       }
+    }
+
+    // Turns text into safe HTML so a book title can't inject code into the page
+    function escapeHtml(value) {
+      return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
     }
 
     document.getElementById('addBookForm').addEventListener('submit', async (e) => {
@@ -636,7 +665,6 @@
 
       try {
         const result = await callAPI('addBook', {
-          reader: currentUser,
           title,
           author,
           pages,
@@ -660,7 +688,7 @@
 
     async function updateStats() {
       try {
-        const books = await callAPI('getUserBooks', { reader: currentUser });
+        const books = await callAPI('getUserBooks');
         
         if (!Array.isArray(books)) {
           console.error('Invalid books response:', books);
@@ -684,7 +712,7 @@
 
     async function displayBooks() {
       try {
-        const books = await callAPI('getUserBooks', { reader: currentUser });
+        const books = await callAPI('getUserBooks');
         
         if (!Array.isArray(books) || books.length === 0) {
           document.getElementById('recentBooksContainer').innerHTML = '<div class="loading">No books added yet</div>';
@@ -694,12 +722,12 @@
         document.getElementById('recentBooksContainer').innerHTML = books.map(book => `
           <div class="book-item">
             <div class="book-info">
-              <div class="book-title">${book.title}</div>
-              <div class="book-author">by ${book.author}</div>
+              <div class="book-title">${escapeHtml(book.title)}</div>
+              <div class="book-author">by ${escapeHtml(book.author)}</div>
               <div class="book-meta">
-                <span class="book-meta-item"><span class="book-meta-label">Pages:</span> ${book.pages}</span>
-                <span class="book-meta-item"><span class="book-meta-label">Points:</span> ${book.points}</span>
-                ${book.category ? `<span class="book-meta-item"><span class="book-meta-label">Category:</span> ${book.category}</span>` : ''}
+                <span class="book-meta-item"><span class="book-meta-label">Pages:</span> ${escapeHtml(book.pages)}</span>
+                <span class="book-meta-item"><span class="book-meta-label">Points:</span> ${escapeHtml(book.points)}</span>
+                ${book.category ? `<span class="book-meta-item"><span class="book-meta-label">Category:</span> ${escapeHtml(book.category)}</span>` : ''}
               </div>
               <div class="book-badges">
                 ${book.isAudiobook ? '<span class="badge audiobook">🎧 Audiobook</span>' : ''}
@@ -707,7 +735,7 @@
               </div>
             </div>
             <div style="text-align: right;">
-              <div class="book-points">${book.points}</div>
+              <div class="book-points">${escapeHtml(book.points)}</div>
             </div>
           </div>
         `).join('');
@@ -729,7 +757,7 @@
         document.getElementById('leaderboardBody').innerHTML = leaderboard.map((item, index) => `
           <tr>
             <td class="rank">${index + 1}</td>
-            <td class="name">${item.username}</td>
+            <td class="name">${escapeHtml(item.username)}</td>
             <td class="points">${Math.round(item.points * 100) / 100}</td>
             <td>${item.booksCount}</td>
             <td>${item.pagesCount}</td>
@@ -774,7 +802,7 @@
           return `
             <div class="person-section">
               <div class="person-header">
-                <div class="person-name">${reader}</div>
+                <div class="person-name">${escapeHtml(reader)}</div>
                 <div class="person-stats">
                   <div class="person-stat">Books: <span class="person-stat-value">${readerBooks.length}</span></div>
                   <div class="person-stat">Points: <span class="person-stat-value">${Math.round(stats.points * 100) / 100}</span></div>
@@ -785,12 +813,12 @@
                 ${readerBooks.map(book => `
                   <div class="book-item">
                     <div class="book-info">
-                      <div class="book-title">${book.title}</div>
-                      <div class="book-author">by ${book.author}</div>
+                      <div class="book-title">${escapeHtml(book.title)}</div>
+                      <div class="book-author">by ${escapeHtml(book.author)}</div>
                       <div class="book-meta">
-                        <span class="book-meta-item"><span class="book-meta-label">Pages:</span> ${book.pages}</span>
-                        <span class="book-meta-item"><span class="book-meta-label">Points:</span> ${book.points}</span>
-                        ${book.category ? `<span class="book-meta-item"><span class="book-meta-label">Category:</span> ${book.category}</span>` : ''}
+                        <span class="book-meta-item"><span class="book-meta-label">Pages:</span> ${escapeHtml(book.pages)}</span>
+                        <span class="book-meta-item"><span class="book-meta-label">Points:</span> ${escapeHtml(book.points)}</span>
+                        ${book.category ? `<span class="book-meta-item"><span class="book-meta-label">Category:</span> ${escapeHtml(book.category)}</span>` : ''}
                       </div>
                       <div class="book-badges">
                         ${book.isAudiobook ? '<span class="badge audiobook">🎧 Audiobook</span>' : ''}
@@ -826,9 +854,14 @@
       });
     });
 
-    document.getElementById('logoutBtn').addEventListener('click', () => {
-      localStorage.removeItem('session');
-      window.location.href = 'index.html';
+    document.getElementById('logoutBtn').addEventListener('click', async () => {
+      // Ends the session on the server too, so the token stops working
+      try {
+        await callAPI('logout');
+      } catch (error) {
+        // Log out locally even if the server call fails
+      }
+      goToLogin();
     });
 
     function showMessage(elementId, message, type) {
@@ -844,10 +877,11 @@
       }
     }
 
-    getCurrentUser();
-    document.getElementById('userInfo').textContent = 'Logged in as ' + currentUser;
-    refreshDashboard();
-    setInterval(refreshDashboard, 30000);
+    if (getCurrentUser()) {
+      document.getElementById('userInfo').textContent = 'Logged in as ' + currentUser;
+      refreshDashboard();
+      setInterval(refreshDashboard, 30000);
+    }
   </script>
 </body>
 </html>
