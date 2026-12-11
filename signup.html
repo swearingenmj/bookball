@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bookball - Create account</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Lora:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Poppins', sans-serif;
+      background: linear-gradient(135deg, #f5ede4 0%, #f9f3ed 50%, #fef6f0 100%);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      color: #5a4a42;
+    }
+
+    .container { width: 100%; max-width: 500px; }
+
+    .card {
+      background: linear-gradient(to bottom, #ffffff, #faf7f4);
+      border: 1px solid rgba(210, 180, 160, 0.3);
+      border-radius: 20px;
+      padding: 3rem 2.5rem;
+      box-shadow: 0 10px 40px rgba(150, 100, 80, 0.1), 0 2px 8px rgba(150, 100, 80, 0.06);
+    }
+
+    h1 {
+      font-family: 'Lora', serif;
+      font-size: 32px;
+      font-weight: 600;
+      margin-bottom: 8px;
+      color: #8b6f47;
+      text-align: center;
+    }
+
+    .subtitle {
+      text-align: center;
+      color: #a89080;
+      font-size: 15px;
+      margin-bottom: 2.5rem;
+      line-height: 1.6;
+    }
+
+    .hidden { display: none; }
+
+    .form-group { margin-bottom: 1.75rem; }
+
+    label {
+      display: block;
+      font-size: 14px;
+      font-weight: 500;
+      color: #8b6f47;
+      margin-bottom: 8px;
+      letter-spacing: 0.3px;
+    }
+
+    .hint { font-size: 12px; color: #a89080; margin-top: 6px; }
+
+    input {
+      width: 100%;
+      padding: 12px 16px;
+      border: 2px solid #e8d5c4;
+      border-radius: 12px;
+      font-size: 15px;
+      font-family: 'Poppins', sans-serif;
+      background-color: #fefbf8;
+      color: #5a4a42;
+      transition: border-color 0.3s ease, box-shadow 0.3s ease;
+    }
+
+    input:focus {
+      outline: none;
+      border-color: #d4a574;
+      background-color: #fffcf9;
+      box-shadow: 0 0 0 3px rgba(212, 165, 116, 0.2);
+    }
+
+    input::placeholder { color: #c4a892; }
+
+    button {
+      width: 100%;
+      padding: 12px 16px;
+      border-radius: 12px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      font-family: 'Poppins', sans-serif;
+      letter-spacing: 0.3px;
+      background: linear-gradient(135deg, #d4a574 0%, #c9986a 100%);
+      color: white;
+      box-shadow: 0 4px 15px rgba(212, 165, 116, 0.3);
+    }
+
+    button:hover { background: linear-gradient(135deg, #c9986a 0%, #be8d60 100%); }
+    button:focus-visible { outline: 3px solid #8b6f47; outline-offset: 2px; }
+    button:disabled { opacity: 0.6; cursor: wait; }
+
+    .error, .success {
+      padding: 12px 16px;
+      border-radius: 12px;
+      font-size: 14px;
+      margin-bottom: 1rem;
+      line-height: 1.5;
+    }
+
+    .error {
+      background: linear-gradient(135deg, #fce4ec 0%, #f8bbd0 100%);
+      color: #c2185b;
+      border: 1px solid #f48fb1;
+    }
+
+    .success {
+      background: linear-gradient(135deg, #e8f5e9 0%, #c8e6c9 100%);
+      color: #2e7d32;
+      border: 1px solid #81c784;
+    }
+
+    .auth-links {
+      text-align: center;
+      font-size: 14px;
+      color: #a89080;
+      margin-top: 1.75rem;
+      line-height: 2;
+    }
+
+    .auth-links a {
+      color: #8b6f47;
+      font-weight: 500;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    .auth-links a:hover, .auth-links a:focus-visible { color: #be8d60; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <h1>Create your account</h1>
+      <p class="subtitle">Join the Bookball reading challenge</p>
+
+      <form id="signupForm">
+        <div id="message" class="hidden"></div>
+
+        <div class="form-group">
+          <label for="name">Name</label>
+          <input type="text" id="name" placeholder="e.g. Missy S." autocomplete="nickname" required>
+          <p class="hint">This is what everyone sees on the leaderboard.</p>
+        </div>
+
+        <div class="form-group">
+          <label for="email">Email</label>
+          <input type="email" id="email" placeholder="you@example.com" autocomplete="email" required>
+          <p class="hint">You'll use this to log in. Other members won't see it.</p>
+        </div>
+
+        <div class="form-group">
+          <label for="password">Password</label>
+          <input type="password" id="password" placeholder="At least 8 characters" autocomplete="new-password" minlength="8" required>
+        </div>
+
+        <div class="form-group">
+          <label for="confirmPassword">Confirm password</label>
+          <input type="password" id="confirmPassword" placeholder="Type it again" autocomplete="new-password" required>
+        </div>
+
+        <button type="submit" id="submitBtn">Create account</button>
+      </form>
+
+      <div class="auth-links">
+        <div>Already have an account? <a href="index.html">Log in</a></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = "/.netlify/functions/api";
+
+    async function callAPI(action, data = {}) {
+      const response = await fetch(API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, ...data })
+      });
+      return response.json();
+    }
+
+    function showMessage(msg, type) {
+      const el = document.getElementById("message");
+      el.className = type;
+      el.textContent = msg;
+    }
+
+    document.getElementById("signupForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const name = document.getElementById("name").value.trim();
+      const email = document.getElementById("email").value.trim();
+      const password = document.getElementById("password").value;
+      const confirmPassword = document.getElementById("confirmPassword").value;
+
+      if (password !== confirmPassword) {
+        showMessage("Passwords don't match", "error");
+        return;
+      }
+
+      const btn = document.getElementById("submitBtn");
+      btn.disabled = true;
+      try {
+        const result = await callAPI("signup", { name, email, password });
+        if (result.error) {
+          showMessage(result.error, "error");
+          return;
+        }
+        localStorage.setItem("session", JSON.stringify({ username: result.username, isAdmin: false }));
+        window.location.href = "dashboard.html";
+      } catch (err) {
+        showMessage("Couldn't create your account. Check your connection and try again.", "error");
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
