@@ -878,10 +878,14 @@
     }
 
     if (getCurrentUser()) {
-      document.getElementById('userInfo').textContent = 'Logged in as ' + currentUser;
-      refreshDashboard();
-      setInterval(refreshDashboard, 30000);
-    }
+  document.getElementById('userInfo').textContent = 'Logged in as ' + currentUser;
+  refreshDashboard();
+
+  // Refresh when someone comes back to the tab, instead of on a timer
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') refreshDashboard();
+  });
+}
   </script>
 </body>
 </html>
