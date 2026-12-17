@@ -18,6 +18,45 @@ const NAME_PATTERN = /^[A-Za-z0-9 .'-]{2,30}$/;
 // Actions anyone can call without being logged in
 const PUBLIC_ACTIONS = ['login', 'signup', 'requestPasswordReset', 'resetPassword'];
 
+// ---------- Season rules ----------
+// Each January: change SEASON to the new year and update CATEGORIES.
+// Only books logged during SEASON count toward the standings.
+const SEASON = 2026;
+
+const BOOK_POINTS = 0.25;      // every book
+const PAGE_POINTS = 0.005;     // per page
+const MIN_PAGES = 50;          // shorter books can't be logged
+const CHALLENGE_POINTS = { completed: 1, failed: -1 };
+
+// points: earned for each book in the category, up to max books.
+// minPages: the category only applies to books at least this long.
+const CATEGORIES = [
+  { label: 'A book published in 2026', points: 1, max: 2 },
+  { label: 'A book that was banned at some point', points: 1, max: 2 },
+  { label: 'A book published outside of the top 4 publishing countries', points: 1, max: 2 },
+  { label: 'A book that was a 2025 National Book Award finalist or winner', points: 1, max: 2 },
+  { label: 'A book that is considered a "classic"', points: 1, max: 1 },
+  { label: 'The final book of a series (at least 3 books)', points: 1, max: 1 },
+  { label: 'A book that changes or challenges your perspective', points: 1, max: 2 },
+  { label: "A book you've been meaning to read forever", points: 1, max: 2 },
+  { label: 'A book with a female main character and female author', points: 2, max: 1 },
+  { label: 'A book by a woman of color, written after 2001', points: 2, max: 1 },
+  { label: 'A book by an author who identifies as LGBTQ+', points: 2, max: 1 },
+  { label: 'A book you read for pure joy or silliness', points: 1, max: 1 },
+  { label: 'A non-fiction book', points: 1, max: 1 },
+  { label: 'A book about social justice or inclusion', points: 1, max: 1 },
+  { label: 'A book that is set outside of the USA', points: 1, max: 2 },
+  { label: 'A romance written by a person of color', points: 2, max: 1 },
+  { label: 'A book for self-improvement or to learn a skill', points: 1, max: 1 },
+  { label: 'A book read and discussed with a fellow participant', points: 1, max: 2 },
+  { label: 'A book that is 500+ pages', points: 2, max: 2, minPages: 500 },
+  { label: 'A book that is 750+ pages', points: 3, max: 2, minPages: 750 },
+  { label: 'A book read in or translated from another language', points: 1, max: 2 },
+];
+
+const CATEGORY_BY_LABEL = Object.fromEntries(CATEGORIES.map((c) => [c.label, c]));
+
+// ---------- Helpers ----------
 function normalizeEmail(email) {
   return (email || '').trim().toLowerCase();
 }
@@ -33,20 +72,29 @@ function safeEqual(a, b) {
   return crypto.timingSafeEqual(bufA, bufB);
 }
 
-let cachedClient = null;
+const round = (n) => Math.round(n * 100) / 100;
 
-async function connectDB() {
-  if (cachedClient) return cachedClient;
+// Books logged during the season. addedAt is an ISO date string, so string comparison works.
+function seasonBooksQuery(extra = {}) {
+  return { ...extra, addedAt: { $gte: `${SEASON}-01-01`, $lt: `${SEASON + 1}-01-01` } };
+}
+
+// ---------- Database ----------
+let cachedDb = null;
+
+async function getDB() {
+  if (cachedDb) return cachedDb;
 
   const client = new MongoClient(MONGODB_URI);
   await client.connect();
-  cachedClient = client;
-  return client;
-}
+  const db = client.db('bookball');
 
-async function getDB() {
-  const client = await connectDB();
-  return client.db('bookball');
+  // MongoDB deletes expired sessions and reset links on its own. Safe to run repeatedly.
+  await db.collection('sessions').createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+  await db.collection('passwordResets').createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+
+  cachedDb = db;
+  return db;
 }
 
 // Creates a login session and returns the token the browser keeps.
@@ -71,16 +119,9 @@ async function getSessionUser(db, token) {
   return session ? session.username : null;
 }
 
+// ---------- Request handler ----------
 exports.handler = async (event) => {
-  const headers = {
-    'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Headers': 'Content-Type',
-    'Content-Type': 'application/json'
-  };
-
-  if (event.httpMethod === 'OPTIONS') {
-    return { statusCode: 200, headers, body: '' };
-  }
+  const headers = { 'Content-Type': 'application/json' };
 
   try {
     const { action, token, ...data } = JSON.parse(event.body || '{}');
@@ -91,11 +132,7 @@ exports.handler = async (event) => {
     if (!PUBLIC_ACTIONS.includes(action)) {
       username = await getSessionUser(db, token);
       if (!username) {
-        return {
-          statusCode: 401,
-          headers,
-          body: JSON.stringify({ error: 'Please log in again' })
-        };
+        return { statusCode: 401, headers, body: JSON.stringify({ error: 'Please log in again' }) };
       }
     }
 
@@ -117,34 +154,20 @@ exports.handler = async (event) => {
       case 'logout':
         result = await handleLogout(db, token);
         break;
+      case 'getSeason':
+        result = await handleGetSeason(db);
+        break;
       case 'addBook':
         result = await handleAddBook(db, username, data);
-        break;
-      case 'getUserBooks':
-        result = await handleGetUserBooks(db, username);
-        break;
-      case 'getAllBooks':
-        result = await handleGetAllBooks(db);
-        break;
-      case 'getLeaderboard':
-        result = await handleGetLeaderboard(db);
         break;
       case 'deleteBook':
         result = await handleDeleteBook(db, username, data);
         break;
       default:
-        return {
-          statusCode: 400,
-          headers,
-          body: JSON.stringify({ error: 'Unknown action' })
-        };
+        return { statusCode: 400, headers, body: JSON.stringify({ error: 'Unknown action' }) };
     }
 
-    return {
-      statusCode: 200,
-      headers,
-      body: JSON.stringify(result)
-    };
+    return { statusCode: 200, headers, body: JSON.stringify(result) };
   } catch (error) {
     // Full details go to the Netlify function log; visitors get a generic message
     console.error('Error:', error);
@@ -156,6 +179,7 @@ exports.handler = async (event) => {
   }
 };
 
+// ---------- Accounts ----------
 async function handleLogin(db, { email, password }) {
   email = normalizeEmail(email);
   if (!email || !password) {
@@ -163,20 +187,11 @@ async function handleLogin(db, { email, password }) {
   }
 
   const user = await db.collection('users').findOne({ email });
-
-  if (!user) {
+  if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
     return { error: 'Invalid email or password' };
   }
 
-  const passwordMatch = await bcrypt.compare(password, user.passwordHash);
-  if (!passwordMatch) {
-    return { error: 'Invalid email or password' };
-  }
-
-  await db.collection('loginLog').insertOne({
-    username: user.username,
-    timestamp: new Date()
-  });
+  await db.collection('loginLog').insertOne({ username: user.username, timestamp: new Date() });
 
   const token = await createSession(db, user.username);
   return { username: user.username, token };
@@ -209,12 +224,16 @@ async function handleSignup(db, { name, email, password, inviteCode }) {
   if (await db.collection('users').findOne({ email })) {
     return { error: 'An account with that email already exists' };
   }
-  if (await db.collection('users').findOne({ username: name })) {
+  // Case-insensitive, so "Missy S." and "missy s." can't both sign up
+  const nameTaken = await db.collection('users').findOne(
+    { username: name },
+    { collation: { locale: 'en', strength: 2 } }
+  );
+  if (nameTaken) {
     return { error: 'That name is already taken. Try adding a last initial.' };
   }
 
   const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
-
   await db.collection('users').insertOne({
     username: name,
     email,
@@ -227,7 +246,9 @@ async function handleSignup(db, { name, email, password, inviteCode }) {
 }
 
 async function handleLogout(db, token) {
-  await db.collection('sessions').deleteOne({ tokenHash: hashToken(token) });
+  if (typeof token === 'string') {
+    await db.collection('sessions').deleteOne({ tokenHash: hashToken(token) });
+  }
   return { success: true };
 }
 
@@ -252,10 +273,7 @@ async function handleRequestPasswordReset(db, { email }) {
   const link = `${SITE_URL}/reset-password.html?token=${token}`;
   const transporter = nodemailer.createTransport({
     service: 'gmail',
-    auth: {
-      user: process.env.EMAIL_USER,
-      pass: process.env.EMAIL_APP_PASSWORD
-    }
+    auth: { user: process.env.EMAIL_USER, pass: process.env.EMAIL_APP_PASSWORD }
   });
 
   await transporter.sendMail({
@@ -281,98 +299,137 @@ async function handleResetPassword(db, { token, newPassword }) {
     used: false,
     expiresAt: { $gt: new Date() }
   });
+  // Marking it used only succeeds once, so the same link can't be used twice at the same moment
+  const claimed = reset && await db.collection('passwordResets').updateOne(
+    { _id: reset._id, used: false },
+    { $set: { used: true } }
+  );
 
-  if (!reset) {
+  if (!reset || claimed.modifiedCount === 0) {
     return { error: 'This reset link is invalid or has expired. Request a new one.' };
   }
 
   const user = await db.collection('users').findOne({ email: reset.email });
+  if (!user) {
+    return { error: 'This account no longer exists.' };
+  }
+
   const passwordHash = await bcrypt.hash(newPassword, SALT_ROUNDS);
   await db.collection('users').updateOne({ email: reset.email }, { $set: { passwordHash } });
-  await db.collection('passwordResets').updateOne({ _id: reset._id }, { $set: { used: true } });
 
   // Log out every device that was signed in with the old password
-  if (user) {
-    await db.collection('sessions').deleteMany({ username: user.username });
-  }
+  await db.collection('sessions').deleteMany({ username: user.username });
 
   return { success: true };
 }
 
+// ---------- Scoring ----------
+// Scores are worked out from the books every time, so a rule change
+// applies to every book, including ones logged before the change.
+function scoreSeason(users, books, challenges) {
+  const totals = {};
+  for (const user of users) {
+    totals[user.username] = { username: user.username, points: 0, booksCount: 0, pagesCount: 0 };
+  }
+
+  // Oldest first, so a category's limit goes to the earliest books in it
+  const categoryUses = {};
+  const scoredBooks = books.map((book) => {
+    const reader = (totals[book.reader] ??= { username: book.reader, points: 0, booksCount: 0, pagesCount: 0 });
+    const uses = (categoryUses[book.reader] ??= {});
+
+    let categoryPoints = 0;
+    const category = CATEGORY_BY_LABEL[book.category];
+    if (category && (uses[category.label] || 0) < category.max && book.pages >= (category.minPages || 0)) {
+      categoryPoints = category.points;
+      uses[category.label] = (uses[category.label] || 0) + 1;
+    }
+
+    const points = round(BOOK_POINTS + book.pages * PAGE_POINTS + categoryPoints);
+    reader.points += points;
+    reader.booksCount += 1;
+    reader.pagesCount += book.pages;
+
+    return { ...book, points };
+  });
+
+  for (const challenge of challenges) {
+    for (const p of challenge.participants || []) {
+      if (totals[p.reader]) totals[p.reader].points += CHALLENGE_POINTS[p.status] || 0;
+    }
+  }
+
+  const leaderboard = Object.values(totals)
+    .map((r) => ({ ...r, points: round(r.points) }))
+    .sort((a, b) => b.points - a.points);
+
+  return { leaderboard, books: scoredBooks.reverse() }; // books newest first
+}
+
+// Everything the dashboard needs, in one request
+async function handleGetSeason(db) {
+  const [users, books, challenges] = await Promise.all([
+    db.collection('users').find({}, { projection: { _id: 0, username: 1 } }).toArray(),
+    db.collection('books').find(seasonBooksQuery()).sort({ addedAt: 1 }).toArray(),
+    db.collection('challenges').find({ year: SEASON }).toArray(),
+  ]);
+
+  const { leaderboard, books: scoredBooks } = scoreSeason(users, books, challenges);
+  const month = new Date().getMonth() + 1;
+
+  return {
+    season: SEASON,
+    categories: CATEGORIES,
+    leaderboard,
+    books: scoredBooks,
+    challenges: challenges.filter((c) => c.month === month),
+  };
+}
+
+// ---------- Books ----------
 async function handleAddBook(db, username, { title, author, pages, category, isAudiobook, isGraphicNovel }) {
   title = (title || '').trim();
   author = (author || '').trim();
-  pages = parseInt(pages, 10);
+  pages = Number(pages);
+  category = category || null;
 
   if (!title || !author || !pages) {
-    return { error: 'Missing required fields' };
+    return { error: 'Title, author and pages are required' };
   }
   if (title.length > 200 || author.length > 200) {
     return { error: 'Title and author must be 200 characters or fewer' };
   }
-  if (!Number.isInteger(pages) || pages < 1 || pages > 10000) {
-    return { error: 'Pages must be a whole number between 1 and 10,000' };
+  if (!Number.isInteger(pages) || pages < MIN_PAGES || pages > 10000) {
+    return { error: `Pages must be a whole number between ${MIN_PAGES} and 10,000` };
   }
 
-  let points = 0.25 + pages * 0.005;
-  if (category) points += 5;
+  if (category) {
+    const rule = CATEGORY_BY_LABEL[category];
+    if (!rule) {
+      return { error: 'That category isn\'t on this year\'s list' };
+    }
+    if (rule.minPages && pages < rule.minPages) {
+      return { error: `That category needs a book with at least ${rule.minPages} pages` };
+    }
+    const used = await db.collection('books').countDocuments(seasonBooksQuery({ reader: username, category }));
+    if (used >= rule.max) {
+      return { error: 'You\'ve already used that category the maximum number of times' };
+    }
+  }
 
-  const book = {
-    // Always the logged-in person, never a name sent by the browser
-    reader: username,
+  // Points aren't saved here; they're worked out in scoreSeason
+  const result = await db.collection('books').insertOne({
+    reader: username, // always the logged-in person, never a name sent by the browser
     title,
     author,
     pages,
-    category: category || null,
+    category,
     isAudiobook: isAudiobook === true,
     isGraphicNovel: isGraphicNovel === true,
-    points: Math.round(points * 100) / 100,
     addedAt: new Date().toISOString()
-  };
-
-  const result = await db.collection('books').insertOne(book);
+  });
 
   return { success: true, bookId: result.insertedId };
-}
-
-async function handleGetUserBooks(db, username) {
-  return db
-    .collection('books')
-    .find({ reader: username })
-    .sort({ addedAt: -1 })
-    .toArray();
-}
-
-async function handleGetAllBooks(db) {
-  return db
-    .collection('books')
-    .find({})
-    .sort({ addedAt: -1 })
-    .toArray();
-}
-
-async function handleGetLeaderboard(db) {
-  const leaderboard = await db
-    .collection('books')
-    .aggregate([
-      {
-        $group: {
-          _id: '$reader',
-          points: { $sum: '$points' },
-          booksCount: { $sum: 1 },
-          pagesCount: { $sum: '$pages' }
-        }
-      },
-      { $sort: { points: -1 } }
-    ])
-    .toArray();
-
-  return leaderboard.map(item => ({
-    username: item._id,
-    points: Math.round(item.points * 100) / 100,
-    booksCount: item.booksCount,
-    pagesCount: item.pagesCount
-  }));
 }
 
 async function handleDeleteBook(db, username, { bookId }) {
@@ -381,11 +438,7 @@ async function handleDeleteBook(db, username, { bookId }) {
   }
 
   // Only deletes the book if it belongs to the logged-in person
-  const result = await db.collection('books').deleteOne({
-    _id: new ObjectId(bookId),
-    reader: username
-  });
-
+  const result = await db.collection('books').deleteOne({ _id: new ObjectId(bookId), reader: username });
   if (result.deletedCount === 0) {
     return { error: 'Book not found' };
   }

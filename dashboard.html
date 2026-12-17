@@ -3,601 +3,509 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Bookball Dashboard</title>
+  <title>Bookball 2026</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Lora:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
+
   <style>
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
+    /* ---------- Design tokens ---------- */
+    :root {
+      --blue: #2C308C;
+      --blue-light: #4A4FB5;
+      --blue-dark: #1C1F5E;
+      --platinum: #E3E5EC;
+      --white: #FFFFFF;
+      --ink: #05030B;
+      --muted: #5C5E70;
+
+      --font: 'Archivo', 'Helvetica Neue', Arial, sans-serif;
+      --gap: 1.25rem;
+      --radius: 20px;
     }
+
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
 
     body {
-      font-family: 'Poppins', sans-serif;
-      background: linear-gradient(135deg, #f5ede4 0%, #f9f3ed 50%, #fef6f0 100%);
+      font-family: var(--font);
+      background: var(--platinum);
+      color: var(--ink);
+      line-height: 1.5;
       min-height: 100vh;
-      color: #5a4a42;
     }
 
+    button, input, select { font: inherit; color: inherit; }
+    :focus-visible { outline: 3px solid var(--blue-light); outline-offset: 2px; }
+
+    /* ---------- Header ---------- */
     .header {
-      background: linear-gradient(135deg, #d4a574 0%, #c9986a 100%);
-      color: white;
-      padding: 1.5rem 2rem;
-      box-shadow: 0 2px 8px rgba(150, 100, 80, 0.15);
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 1.75rem 1.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
     }
 
-    .header-content {
-      max-width: 1400px;
+    .brand { display: flex; align-items: center; gap: 0.875rem; }
+
+    /* Monogram box, borrowed from the portfolio design */
+    .monogram {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      width: 40px;
+      height: 48px;
+      border: 2px solid var(--ink);
+      font-size: 11px;
+      font-weight: 700;
+      text-align: center;
+      align-content: space-evenly;
+      background: linear-gradient(var(--ink), var(--ink)) center / 1.5px 60% no-repeat;
+    }
+
+    .wordmark {
+      font-size: 1.25rem;
+      font-weight: 800;
+      font-stretch: 125%;
+      letter-spacing: 0.2em;
+    }
+
+    .user { display: flex; align-items: center; gap: 1rem; font-size: 0.875rem; }
+
+    .link-button {
+      background: none;
+      border: none;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      cursor: pointer;
+    }
+
+    /* ---------- Bento grid ---------- */
+    .grid {
+      max-width: 1240px;
       margin: 0 auto;
+      padding: 0 1.5rem 3rem;
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: var(--gap);
+    }
+
+    .tile {
+      background: var(--white);
+      border-radius: var(--radius);
+      padding: 1.75rem;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .tile h2 {
+      font-size: 1.125rem;
+      font-weight: 700;
+      font-stretch: 110%;
+      margin-bottom: 1.25rem;
+    }
+
+    .shelf-tile  { grid-column: span 12; }
+    .stats-tile  { grid-column: span 5; background: var(--blue); color: var(--white); }
+    .log-tile    { grid-column: span 3; background: var(--ink); color: var(--white); }
+    .challenge-tile { grid-column: span 4; }
+    .books-tile  { grid-column: span 5; }
+    .category-tile { grid-column: span 7; }
+
+    .empty { color: var(--muted); font-size: 0.9375rem; }
+
+    /* ---------- Bookshelf ---------- */
+    .shelf {
+      display: flex;
+      align-items: flex-end;
+      gap: 6px;
+      min-height: 300px;
+      padding: 0 0.5rem;
+      overflow-x: auto;
+      border-bottom: 10px solid var(--ink);
+    }
+
+    .spine {
+      flex: 0 0 52px;
+      border: none;
+      border-radius: 4px 4px 0 0;
+      color: var(--white);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.75rem 0 0.625rem;
+      transition: transform 0.2s ease;
+    }
+
+    .spine:hover, .spine:focus-visible { transform: translateY(-8px); }
+
+    .spine-name {
+      writing-mode: vertical-rl;
+      transform: rotate(180deg);
+      font-weight: 700;
+      font-stretch: 115%;
+      letter-spacing: 0.08em;
+      font-size: 0.9375rem;
+      white-space: nowrap;
+    }
+
+    .spine-points { font-size: 0.75rem; font-weight: 600; }
+
+    /* Spine colors rotate so the shelf looks like real books */
+    .spine:nth-child(5n+1) { background: var(--blue); }
+    .spine:nth-child(5n+2) { background: var(--ink); }
+    .spine:nth-child(5n+3) { background: var(--blue-light); }
+    .spine:nth-child(5n+4) { background: var(--platinum); color: var(--ink); }
+    .spine:nth-child(5n+5) { background: var(--blue-dark); }
+
+    /* Marks your own book on the shelf */
+    .spine.is-you { box-shadow: inset 0 6px 0 var(--white), inset 0 10px 0 rgba(0, 0, 0, 0.25); }
+
+    .shelf-note { margin-top: 0.875rem; font-size: 0.875rem; color: var(--muted); }
+
+    /* ---------- Your stats ---------- */
+    .rank-numeral {
+      position: absolute;
+      right: 1.25rem;
+      bottom: -1.5rem;
+      font-size: 9rem;
+      font-weight: 800;
+      font-stretch: 125%;
+      line-height: 1;
+      color: rgba(255, 255, 255, 0.12);
+      pointer-events: none;
+    }
+
+    .points-total { font-size: 3.5rem; font-weight: 800; font-stretch: 110%; line-height: 1; }
+    .points-label { margin-bottom: 1.75rem; opacity: 0.8; }
+
+    .stat-row { display: flex; gap: 2rem; flex-wrap: wrap; position: relative; }
+    .stat-row strong { display: block; font-size: 1.5rem; font-weight: 700; }
+    .stat-row span { font-size: 0.875rem; opacity: 0.8; }
+
+    /* ---------- Log a book ---------- */
+    .log-tile { display: flex; flex-direction: column; justify-content: space-between; gap: 1.5rem; }
+
+    /* Geometric shapes from the sample image */
+    .shapes { display: grid; grid-template-columns: repeat(2, 48px); gap: 6px; }
+    .shape { width: 48px; height: 48px; }
+    .shape.quarter { background: var(--blue-light); border-radius: 48px 0 0 0; }
+    .shape.square  { border: 6px solid var(--white); }
+    .shape.circle  { background: var(--platinum); border-radius: 50%; }
+    .shape.half    { background: var(--blue); border-radius: 48px 48px 0 0; }
+
+    .btn {
+      border: none;
+      border-radius: 999px;
+      padding: 0.875rem 1.5rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-light { background: var(--white); color: var(--ink); }
+    .btn-blue { background: var(--blue); color: var(--white); }
+    .btn-plain { background: var(--platinum); color: var(--ink); }
+    .btn:disabled { opacity: 0.6; cursor: wait; }
+
+    /* ---------- Lists (books, challenges) ---------- */
+    .list { list-style: none; max-height: 420px; overflow-y: auto; }
+
+    .list li {
       display: flex;
       justify-content: space-between;
-      align-items: center;
-    }
-
-    .header h1 {
-      font-family: 'Lora', serif;
-      font-size: 28px;
-      font-weight: 600;
-    }
-
-    .header-user {
-      display: flex;
-      align-items: center;
+      align-items: baseline;
       gap: 1rem;
+      padding: 0.875rem 0;
+      border-bottom: 1px solid var(--platinum);
     }
 
-    .user-badge {
-      background: rgba(255, 255, 255, 0.2);
-      padding: 0.5rem 1rem;
-      border-radius: 20px;
-      font-size: 14px;
-      font-weight: 500;
-    }
+    .list li:last-child { border-bottom: none; }
+    .item-title { font-weight: 600; }
+    .item-sub { font-size: 0.875rem; color: var(--muted); }
+    .item-points { font-weight: 700; color: var(--blue); white-space: nowrap; }
 
-    .btn-logout {
-      background: rgba(255, 255, 255, 0.2);
-      color: white;
-      border: 1px solid rgba(255, 255, 255, 0.3);
-      padding: 0.5rem 1rem;
-      border-radius: 8px;
-      cursor: pointer;
-      font-size: 14px;
-      transition: all 0.3s ease;
-    }
-
-    .btn-logout:hover {
-      background: rgba(255, 255, 255, 0.3);
-    }
-
-    .nav-tabs {
-      background: white;
-      border-bottom: 2px solid #e8d5c4;
-      padding: 0 2rem;
-      max-width: 1400px;
-      margin: 0 auto;
-      display: flex;
-      gap: 0;
-    }
-
-    .nav-tab {
-      padding: 1rem 2rem;
-      border: none;
-      background: transparent;
-      color: #8b6f47;
-      font-weight: 600;
-      cursor: pointer;
-      font-size: 15px;
-      border-bottom: 3px solid transparent;
-      transition: all 0.3s ease;
-      position: relative;
-      bottom: -2px;
-    }
-
-    .nav-tab:hover {
-      color: #d4a574;
-    }
-
-    .nav-tab.active {
-      color: #d4a574;
-      border-bottom-color: #d4a574;
-    }
-
-    .container {
-      max-width: 1400px;
-      margin: 0 auto;
-      padding: 2rem;
-    }
-
-    .hidden {
-      display: none;
-    }
-
-    .stats-grid {
+    /* ---------- Categories ---------- */
+    .categories {
+      list-style: none;
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-      gap: 1rem;
-      margin-bottom: 2rem;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 0.5rem 1.5rem;
     }
 
-    .stat-card {
-      background: linear-gradient(to bottom, #ffffff, #faf7f4);
-      border: 1px solid #e8d5c4;
-      border-radius: 12px;
-      padding: 1.5rem;
-      text-align: center;
-      box-shadow: 0 2px 8px rgba(150, 100, 80, 0.06);
-    }
-
-    .stat-label {
-      font-size: 12px;
-      color: #a89080;
-      font-weight: 500;
-      margin-bottom: 0.5rem;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-    }
-
-    .stat-value {
-      font-size: 28px;
-      font-weight: 700;
-      color: #8b6f47;
-    }
-
-    .section {
-      margin-bottom: 2.5rem;
-    }
-
-    .section-title {
-      font-family: 'Lora', serif;
-      font-size: 22px;
-      font-weight: 600;
-      color: #8b6f47;
-      margin-bottom: 1.5rem;
-      padding-bottom: 1rem;
-      border-bottom: 2px solid #e8d5c4;
-    }
-
-    .form-card {
-      background: linear-gradient(to bottom, #ffffff, #faf7f4);
-      border: 1px solid #e8d5c4;
-      border-radius: 12px;
-      padding: 2rem;
-      margin-bottom: 2rem;
-    }
-
-    .form-grid {
+    .categories li {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-      gap: 1.5rem;
-      margin-bottom: 1.5rem;
-    }
-
-    .form-group {
-      display: flex;
-      flex-direction: column;
-    }
-
-    label {
-      font-size: 14px;
-      font-weight: 500;
-      color: #8b6f47;
-      margin-bottom: 0.5rem;
-    }
-
-    input[type="text"],
-    input[type="number"],
-    select {
-      padding: 10px 12px;
-      border: 2px solid #e8d5c4;
-      border-radius: 8px;
-      font-size: 14px;
-      font-family: 'Poppins', sans-serif;
-      color: #5a4a42;
-      transition: all 0.3s ease;
-    }
-
-    input:focus,
-    select:focus {
-      outline: none;
-      border-color: #d4a574;
-      box-shadow: 0 0 0 3px rgba(212, 165, 116, 0.1);
-    }
-
-    input[type="checkbox"] {
-      width: 18px;
-      height: 18px;
-      cursor: pointer;
-      accent-color: #d4a574;
-    }
-
-    .checkbox-group {
-      display: flex;
-      gap: 1.5rem;
+      grid-template-columns: 34px 1fr auto;
+      gap: 0.75rem;
       align-items: center;
-      margin-top: 1rem;
+      font-size: 0.875rem;
+      padding: 0.375rem 0;
     }
 
-    .checkbox-item {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-    }
+    .pips { display: flex; gap: 4px; }
+    .pip { width: 14px; height: 14px; border: 2px solid var(--blue); border-radius: 50%; }
+    .pip.filled { background: var(--blue); }
+    .categories .done { color: var(--muted); }
+    .cat-points { font-weight: 700; color: var(--blue); }
 
-    .form-buttons {
-      display: flex;
-      gap: 1rem;
-    }
-
-    button {
-      padding: 12px 24px;
+    /* ---------- Dialogs ---------- */
+    dialog {
       border: none;
-      border-radius: 8px;
-      font-size: 14px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: all 0.3s ease;
-      font-family: 'Poppins', sans-serif;
+      border-radius: var(--radius);
+      padding: 2rem;
+      width: min(560px, calc(100% - 2rem));
+      margin: auto;
     }
 
-    .btn-primary {
-      background: linear-gradient(135deg, #d4a574 0%, #c9986a 100%);
-      color: white;
-    }
+    dialog::backdrop { background: rgba(5, 3, 11, 0.55); }
 
-    .btn-primary:hover {
-      background: linear-gradient(135deg, #c9986a 0%, #be8d60 100%);
-      transform: translateY(-2px);
-    }
-
-    .btn-secondary {
-      background: transparent;
-      border: 2px solid #e8d5c4;
-      color: #8b6f47;
-    }
-
-    .btn-secondary:hover {
-      background: #faf7f4;
-      border-color: #d4a574;
-    }
-
-    .message {
-      padding: 12px 16px;
-      border-radius: 8px;
-      margin-bottom: 1rem;
-      font-size: 14px;
-    }
-
-    .message.success {
-      background: linear-gradient(135deg, #e8f5e9 0%, #c8e6c9 100%);
-      color: #2e7d32;
-      border: 1px solid #81c784;
-    }
-
-    .message.error {
-      background: linear-gradient(135deg, #fce4ec 0%, #f8bbd0 100%);
-      color: #c2185b;
-      border: 1px solid #f48fb1;
-    }
-
-    .books-container {
-      display: flex;
-      flex-direction: column;
-      gap: 1rem;
-    }
-
-    .book-item {
-      background: linear-gradient(to bottom, #ffffff, #faf7f4);
-      border: 1px solid #e8d5c4;
-      border-radius: 12px;
-      padding: 1.5rem;
+    .dialog-head {
       display: flex;
       justify-content: space-between;
       align-items: flex-start;
-    }
-
-    .book-info {
-      flex: 1;
-    }
-
-    .book-title {
-      font-size: 16px;
-      font-weight: 600;
-      color: #8b6f47;
-      margin-bottom: 0.5rem;
-    }
-
-    .book-author {
-      font-size: 14px;
-      color: #a89080;
-      margin-bottom: 0.75rem;
-    }
-
-    .book-meta {
-      display: flex;
-      gap: 1.5rem;
-      flex-wrap: wrap;
-      margin-bottom: 0.75rem;
-    }
-
-    .book-meta-item {
-      font-size: 12px;
-      color: #a89080;
-    }
-
-    .book-meta-label {
-      font-weight: 600;
-      color: #8b6f47;
-    }
-
-    .book-badges {
-      display: flex;
-      gap: 0.5rem;
-      flex-wrap: wrap;
-    }
-
-    .badge {
-      display: inline-block;
-      padding: 4px 10px;
-      background: #faf7f4;
-      border: 1px solid #e8d5c4;
-      border-radius: 20px;
-      font-size: 11px;
-      font-weight: 600;
-      color: #8b6f47;
-    }
-
-    .badge.audiobook {
-      background: #e3f2fd;
-      border-color: #90caf9;
-      color: #1565c0;
-    }
-
-    .badge.graphic {
-      background: #f3e5f5;
-      border-color: #ce93d8;
-      color: #6a1b9a;
-    }
-
-    .book-points {
-      font-size: 20px;
-      font-weight: 700;
-      color: #d4a574;
-    }
-
-    .leaderboard-table {
-      width: 100%;
-      border-collapse: collapse;
-      background: white;
-      border-radius: 12px;
-      overflow: hidden;
-      box-shadow: 0 2px 8px rgba(150, 100, 80, 0.06);
-    }
-
-    .leaderboard-table th {
-      background: linear-gradient(135deg, #d4a574 0%, #c9986a 100%);
-      color: white;
-      padding: 1rem;
-      text-align: left;
-      font-weight: 600;
-      font-size: 14px;
-    }
-
-    .leaderboard-table td {
-      padding: 1rem;
-      border-bottom: 1px solid #e8d5c4;
-      font-size: 14px;
-    }
-
-    .leaderboard-table tr:last-child td {
-      border-bottom: none;
-    }
-
-    .leaderboard-table tr:hover {
-      background: #faf7f4;
-    }
-
-    .rank {
-      font-weight: 700;
-      color: #d4a574;
-      font-size: 16px;
-    }
-
-    .name {
-      font-weight: 600;
-      color: #8b6f47;
-    }
-
-    .points {
-      font-weight: 700;
-      color: #d4a574;
-      font-size: 16px;
-    }
-
-    .person-section {
-      background: linear-gradient(to bottom, #ffffff, #faf7f4);
-      border: 1px solid #e8d5c4;
-      border-radius: 12px;
-      padding: 2rem;
-      margin-bottom: 2rem;
-    }
-
-    .person-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
+      gap: 1rem;
       margin-bottom: 1.5rem;
-      padding-bottom: 1rem;
-      border-bottom: 2px solid #e8d5c4;
     }
 
-    .person-name {
-      font-family: 'Lora', serif;
-      font-size: 20px;
-      font-weight: 600;
-      color: #8b6f47;
+    .dialog-head h2 { font-size: 1.75rem; font-weight: 800; font-stretch: 115%; line-height: 1.1; }
+    .close { background: none; border: none; font-size: 1.75rem; line-height: 1; cursor: pointer; }
+
+    .field { display: flex; flex-direction: column; gap: 0.375rem; margin-bottom: 1rem; }
+    .field label { font-size: 0.875rem; font-weight: 600; }
+
+    .field input, .field select {
+      padding: 0.75rem 0.875rem;
+      border: 2px solid var(--platinum);
+      border-radius: 10px;
+      background: var(--white);
     }
 
-    .person-stats {
-      display: flex;
-      gap: 2rem;
-      font-size: 13px;
+    .field input:focus, .field select:focus { border-color: var(--blue); outline: none; }
+    .field-row { display: grid; grid-template-columns: 2fr 1fr; gap: 1rem; }
+    .hint { font-size: 0.8125rem; color: var(--muted); }
+
+    /* Book lookup: suggestions that appear under the title field */
+    .lookup-box { position: relative; display: flex; flex-direction: column; }
+
+    .suggestions {
+      position: absolute;
+      top: calc(100% + 4px);
+      left: 0;
+      right: 0;
+      z-index: 10;
+      list-style: none;
+      max-height: 320px;
+      overflow-y: auto;
+      background: var(--white);
+      border: 2px solid var(--platinum);
+      border-radius: 12px;
+      box-shadow: 0 16px 32px rgba(5, 3, 11, 0.15);
     }
 
-    .person-stat {
-      color: #a89080;
+    .suggestions li {
+      display: grid;
+      grid-template-columns: 36px 1fr;
+      gap: 0.75rem;
+      align-items: center;
+      padding: 0.5rem 0.75rem;
+      cursor: pointer;
     }
 
-    .person-stat-value {
-      font-weight: 700;
-      color: #8b6f47;
+    .suggestions li:hover, .suggestions li[aria-selected="true"] { background: var(--platinum); }
+
+    .suggestions img, .cover-blank {
+      width: 36px;
+      height: 52px;
+      object-fit: cover;
+      border-radius: 3px;
+      background: var(--platinum);
     }
 
-    .loading {
-      text-align: center;
-      color: #a89080;
-      padding: 2rem;
+    .checks { display: flex; gap: 1.5rem; margin: 0.5rem 0 1.5rem; }
+    .checks label { display: flex; align-items: center; gap: 0.5rem; cursor: pointer; }
+    .checks input { width: 18px; height: 18px; accent-color: var(--blue); }
+
+    .actions { display: flex; gap: 0.75rem; }
+
+    .message { font-size: 0.875rem; margin-bottom: 1rem; }
+    .message.error { color: #B3261E; }
+    .message.success { color: var(--blue); }
+
+    /* ---------- Responsive ---------- */
+    @media (max-width: 960px) {
+      .stats-tile, .challenge-tile, .books-tile, .category-tile { grid-column: span 12; }
+      .log-tile { grid-column: span 12; flex-direction: row; align-items: center; }
+      .categories { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 560px) {
+      .user span { display: none; }
+      .field-row { grid-template-columns: 1fr; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .spine { transition: none; }
     }
   </style>
 </head>
+
 <body>
-  <div class="header">
-    <div class="header-content">
-      <h1>📚 Bookball 2026</h1>
-      <div class="header-user">
-        <div class="user-badge" id="userInfo">Loading...</div>
-        <button class="btn-logout" id="logoutBtn">Log out</button>
+  <header class="header">
+    <div class="brand">
+      <div class="monogram" aria-hidden="true">
+        <span>B</span><span>B</span><span>20</span><span>26</span>
       </div>
+      <span class="wordmark">BOOKBALL</span>
     </div>
-  </div>
-
-  <div class="nav-tabs">
-    <button class="nav-tab active" data-tab="personal">My Dashboard</button>
-    <button class="nav-tab" data-tab="global">Global View</button>
-  </div>
-
-  <div class="container">
-    <div id="personalTab" class="tab-content">
-      <div class="stats-grid">
-        <div class="stat-card">
-          <div class="stat-label">Books Read</div>
-          <div class="stat-value" id="booksReadCount">0</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-label">Total Points</div>
-          <div class="stat-value" id="totalPoints">0</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-label">Total Pages</div>
-          <div class="stat-value" id="totalPages">0</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-label">Audiobooks</div>
-          <div class="stat-value" id="audioCount">0</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-label">Graphic Novels</div>
-          <div class="stat-value" id="graphicCount">0</div>
-        </div>
-      </div>
-
-      <div class="section">
-        <div class="section-title">Add a Book</div>
-        <div class="form-card">
-          <div id="addBookMessage"></div>
-          <form id="addBookForm">
-            <div class="form-grid">
-              <div class="form-group">
-                <label for="bookTitle">Book Title *</label>
-                <input type="text" id="bookTitle" required placeholder="Enter book title">
-              </div>
-              <div class="form-group">
-                <label for="bookAuthor">Author *</label>
-                <input type="text" id="bookAuthor" required placeholder="Enter author name">
-              </div>
-              <div class="form-group">
-                <label for="bookPages">Pages *</label>
-                <input type="number" id="bookPages" required placeholder="Enter page count" min="1">
-              </div>
-              <div class="form-group">
-                <label for="bookCategory">Category</label>
-                <select id="bookCategory">
-                  <option value="">No category</option>
-                  <option value="A book that is set outside of the USA">Set outside USA</option>
-                  <option value="A book by a female author">Female author</option>
-                  <option value="A book by a male author">Male author</option>
-                  <option value="A mystery novel">Mystery novel</option>
-                  <option value="A sci-fi or fantasy novel">Sci-fi or fantasy</option>
-                  <option value="A book with fewer than 200 pages">Fewer than 200 pages</option>
-                  <option value="A book about a place you want to travel">Travel destination</option>
-                  <option value="A book you have heard recommended">Recommended book</option>
-                </select>
-              </div>
-            </div>
-            <div class="checkbox-group">
-              <div class="checkbox-item">
-                <input type="checkbox" id="bookAudiobook">
-                <label for="bookAudiobook" style="margin: 0; font-weight: 500;">Audiobook</label>
-              </div>
-              <div class="checkbox-item">
-                <input type="checkbox" id="bookGraphic">
-                <label for="bookGraphic" style="margin: 0; font-weight: 500;">Graphic Novel</label>
-              </div>
-            </div>
-            <div class="form-buttons" style="margin-top: 1.5rem;">
-              <button type="submit" class="btn-primary">Add Book</button>
-              <button type="reset" class="btn-secondary">Clear</button>
-            </div>
-          </form>
-        </div>
-      </div>
-
-      <div class="section">
-        <div class="section-title">Your Books</div>
-        <div id="recentBooksContainer" class="books-container">
-          <div class="loading">Loading books...</div>
-        </div>
-      </div>
+    <div class="user">
+      <span id="userInfo"></span>
+      <button class="link-button" id="logoutBtn">Log out</button>
     </div>
+  </header>
 
-    <div id="globalTab" class="tab-content hidden">
-      <div class="section">
-        <div class="section-title">Leaderboard</div>
-        <table class="leaderboard-table">
-          <thead>
-            <tr>
-              <th style="width: 50px;">Rank</th>
-              <th>Reader</th>
-              <th style="width: 100px;">Points</th>
-              <th style="width: 100px;">Books</th>
-              <th style="width: 100px;">Pages</th>
-            </tr>
-          </thead>
-          <tbody id="leaderboardBody">
-            <tr>
-              <td colspan="5" style="text-align: center; color: #a89080;">Loading leaderboard...</td>
-            </tr>
-          </tbody>
-        </table>
+  <main class="grid">
+    <!-- Standings: one book spine per reader -->
+    <section class="tile shelf-tile">
+      <h2>Standings</h2>
+      <div class="shelf" id="shelf"><p class="empty">Loading standings…</p></div>
+      <p class="shelf-note">Taller books have more points. Select a book to see what that reader has logged.</p>
+    </section>
+
+    <!-- Your stats -->
+    <section class="tile stats-tile">
+      <h2>Your season</h2>
+      <div class="points-total" id="totalPoints">0</div>
+      <div class="points-label">points</div>
+      <div class="stat-row">
+        <div><strong id="booksCount">0</strong><span>books</span></div>
+        <div><strong id="pagesCount">0</strong><span>pages</span></div>
+        <div><strong id="audioCount">0</strong><span>audiobooks</span></div>
+        <div><strong id="graphicCount">0</strong><span>graphic novels</span></div>
       </div>
+      <div class="rank-numeral" id="rankNumeral" aria-hidden="true"></div>
+    </section>
 
-      <div class="section">
-        <div class="section-title">All Books by Reader</div>
-        <div id="globalBooksContainer">
-          <div class="loading">Loading books...</div>
+    <!-- Log a book -->
+    <section class="tile log-tile">
+      <div class="shapes" aria-hidden="true">
+        <div class="shape quarter"></div><div class="shape square"></div>
+        <div class="shape circle"></div><div class="shape half"></div>
+      </div>
+      <button class="btn btn-light" id="openLogBtn">Log a book</button>
+    </section>
+
+    <!-- Monthly challenge -->
+    <section class="tile challenge-tile">
+      <h2 id="challengeHeading">Monthly challenge</h2>
+      <div id="challenges"><p class="empty">Loading challenges…</p></div>
+    </section>
+
+    <!-- Your books -->
+    <section class="tile books-tile">
+      <h2>Your books</h2>
+      <ul class="list" id="myBooks"><li class="empty">Loading books…</li></ul>
+    </section>
+
+    <!-- Categories -->
+    <section class="tile category-tile">
+      <h2>Categories</h2>
+      <ul class="categories" id="categories"></ul>
+    </section>
+  </main>
+
+  <!-- Log a book form -->
+  <dialog id="logDialog" aria-labelledby="logTitle">
+    <div class="dialog-head">
+      <h2 id="logTitle">Log a book</h2>
+      <button class="close" data-close aria-label="Close">×</button>
+    </div>
+    <div class="message" id="logMessage" role="status"></div>
+    <form id="logForm">
+      <div class="field">
+        <label for="bookTitle">Title</label>
+        <div class="lookup-box">
+          <input type="text" id="bookTitle" required autocomplete="off"
+                 role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="suggestions">
+          <ul class="suggestions" id="suggestions" role="listbox" hidden></ul>
+        </div>
+        <p class="hint">Start typing, then pick your book to fill in the author and pages.</p>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="bookAuthor">Author</label>
+          <input type="text" id="bookAuthor" required>
+        </div>
+        <div class="field">
+          <label for="bookPages">Pages</label>
+          <input type="number" id="bookPages" required min="50">
         </div>
       </div>
+      <div class="field">
+        <label for="bookCategory">Category</label>
+        <select id="bookCategory"></select>
+      </div>
+      <div class="checks">
+        <label><input type="checkbox" id="bookAudiobook"> Audiobook</label>
+        <label><input type="checkbox" id="bookGraphic"> Graphic novel</label>
+      </div>
+      <div class="actions">
+        <button type="submit" class="btn btn-blue" id="logSubmit">Log book</button>
+        <button type="button" class="btn btn-plain" data-close>Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- A reader's books, opened from the shelf -->
+  <dialog id="readerDialog" aria-labelledby="readerName">
+    <div class="dialog-head">
+      <div>
+        <h2 id="readerName"></h2>
+        <p class="item-sub" id="readerStats"></p>
+      </div>
+      <button class="close" data-close aria-label="Close">×</button>
     </div>
-  </div>
+    <ul class="list" id="readerBooks"></ul>
+  </dialog>
 
   <script>
+    // ---------- Settings ----------
     const API_URL = '/.netlify/functions/api';
+
+    // ---------- State ----------
     let currentUser = null;
     let sessionToken = null;
+    let leaderboard = [];
+    let allBooks = [];
+    let categories = []; // this season's categories, sent by the API
 
-    // Returns false (and sends the person to the login page) if there's no valid session
-    function getCurrentUser() {
+    // ---------- Helpers ----------
+    const $ = (id) => document.getElementById(id);
+    const round = (n) => Math.round((n || 0) * 100) / 100;
+
+    // Makes text safe to put in the page, so a book title can't inject code
+    function escapeHtml(value) {
+      return String(value ?? '')
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    function bookRow(book) {
+      const tags = [book.isAudiobook && 'Audiobook', book.isGraphicNovel && 'Graphic novel', book.category]
+        .filter(Boolean).map(escapeHtml).join(', ');
+      return `
+        <li>
+          <div>
+            <div class="item-title">${escapeHtml(book.title)}</div>
+            <div class="item-sub">${escapeHtml(book.author)}, ${escapeHtml(book.pages)} pages${tags ? '<br>' + tags : ''}</div>
+          </div>
+          <div class="item-points">${round(book.points)}</div>
+        </li>`;
+    }
+
+    // ---------- Session and API ----------
+    function loadSession() {
       try {
         const session = JSON.parse(localStorage.getItem('session'));
         if (session && session.token) {
@@ -605,9 +513,7 @@
           sessionToken = session.token;
           return true;
         }
-      } catch (error) {
-        // Unreadable session, fall through to log out
-      }
+      } catch (error) { /* unreadable session: log out below */ }
       goToLogin();
       return false;
     }
@@ -618,274 +524,307 @@
     }
 
     async function callAPI(action, data = {}) {
-      try {
-        const response = await fetch(API_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action, token: sessionToken, ...data })
-        });
-
-        // Session expired or was signed out elsewhere
-        if (response.status === 401) {
-          goToLogin();
-          throw new Error('Not logged in');
-        }
-
-        return await response.json();
-      } catch (error) {
-        console.error('API Error:', error);
-        throw error;
+      const response = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, token: sessionToken, ...data }),
+      });
+      if (response.status === 401) {
+        goToLogin();
+        throw new Error('Not logged in');
       }
+      return response.json();
     }
 
-    // Turns text into safe HTML so a book title can't inject code into the page
-    function escapeHtml(value) {
-      return String(value ?? '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
+    // ---------- Rendering ----------
+    function renderShelf() {
+      if (!leaderboard.length) {
+        $('shelf').innerHTML = '<p class="empty">No books logged yet. The first one starts the shelf.</p>';
+        return;
+      }
+      const top = Math.max(...leaderboard.map((r) => r.points), 1);
+      $('shelf').innerHTML = leaderboard.map((reader, i) => {
+        const height = 130 + (Math.max(reader.points, 0) / top) * 160;
+        const you = reader.username === currentUser ? ' is-you' : '';
+        return `
+          <button class="spine${you}" style="height:${height}px" data-reader="${escapeHtml(reader.username)}"
+                  aria-label="${escapeHtml(reader.username)}, rank ${i + 1}, ${round(reader.points)} points">
+            <span class="spine-name">${escapeHtml(reader.username)}</span>
+            <span class="spine-points">${Math.round(reader.points)}</span>
+          </button>`;
+      }).join('');
     }
 
-    document.getElementById('addBookForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
+    function renderStats(myBooks) {
+      const rank = leaderboard.findIndex((r) => r.username === currentUser) + 1;
+      $('totalPoints').textContent = round(leaderboard[rank - 1]?.points);
+      $('booksCount').textContent = myBooks.length;
+      $('pagesCount').textContent = myBooks.reduce((sum, b) => sum + b.pages, 0).toLocaleString();
+      $('audioCount').textContent = myBooks.filter((b) => b.isAudiobook).length;
+      $('graphicCount').textContent = myBooks.filter((b) => b.isGraphicNovel).length;
+      $('rankNumeral').textContent = rank ? String(rank).padStart(2, '0') : '';
+    }
 
-      const title = document.getElementById('bookTitle').value.trim();
-      const author = document.getElementById('bookAuthor').value.trim();
-      const pages = parseInt(document.getElementById('bookPages').value);
-      const category = document.getElementById('bookCategory').value || null;
-      const isAudiobook = document.getElementById('bookAudiobook').checked;
-      const isGraphicNovel = document.getElementById('bookGraphic').checked;
+    function renderMyBooks(myBooks) {
+      $('myBooks').innerHTML = myBooks.length
+        ? myBooks.map(bookRow).join('')
+        : '<li class="empty">You haven’t logged a book yet. Use “Log a book” to add your first.</li>';
+    }
 
-      if (!title || !author || !pages) {
-        showMessage('addBookMessage', 'Please fill in all required fields', 'error');
+    function categoryCounts(myBooks) {
+      const counts = {};
+      myBooks.forEach((b) => { if (b.category) counts[b.category] = (counts[b.category] || 0) + 1; });
+      return counts;
+    }
+
+    function renderCategories(myBooks) {
+      const counts = categoryCounts(myBooks);
+      $('categories').innerHTML = categories.map((cat) => {
+        const count = Math.min(counts[cat.label] || 0, cat.max);
+        const pips = Array.from({ length: cat.max }, (_, i) =>
+          `<span class="pip${i < count ? ' filled' : ''}"></span>`).join('');
+        return `
+          <li class="${count >= cat.max ? 'done' : ''}">
+            <span class="pips" aria-label="${count} of ${cat.max}">${pips}</span>
+            <span>${escapeHtml(cat.label)}</span>
+            <span class="cat-points">+${cat.points}</span>
+          </li>`;
+      }).join('');
+    }
+
+    function renderChallenges(challenges) {
+      const month = new Date().toLocaleString('en-US', { month: 'long' });
+      $('challengeHeading').textContent = `${month} challenge`;
+
+      if (!Array.isArray(challenges) || !challenges.length) {
+        $('challenges').innerHTML = '<p class="empty">No challenge posted this month yet.</p>';
         return;
       }
 
-      try {
-        const result = await callAPI('addBook', {
-          title,
-          author,
-          pages,
-          category,
-          isAudiobook,
-          isGraphicNovel
-        });
+      const statusText = { accepted: 'Reading', completed: 'Finished', failed: 'Didn’t finish' };
+      $('challenges').innerHTML = challenges.map((c) => `
+        <p class="item-title">${escapeHtml(c.book)}</p>
+        <p class="item-sub">Challenged by ${escapeHtml(c.challenger)}${c.deadline ? ', due ' + escapeHtml(c.deadline) : ''}</p>
+        <ul class="list">
+          ${(c.participants || []).map((p) => `
+            <li>
+              <span>${escapeHtml(p.reader)}</span>
+              <span class="item-sub">${escapeHtml(statusText[p.status] || p.status)}</span>
+            </li>`).join('')}
+        </ul>`).join('');
+    }
 
+    // Builds the category dropdown, turning off categories you've maxed out
+    // or that need more pages than the book has
+    function renderCategoryOptions() {
+      const counts = categoryCounts(allBooks.filter((b) => b.reader === currentUser));
+      const pages = Number($('bookPages').value) || 0;
+      const selected = $('bookCategory').value;
+
+      $('bookCategory').innerHTML = '<option value="">No category</option>' + categories.map((cat) => {
+        const maxed = (counts[cat.label] || 0) >= cat.max;
+        const tooShort = cat.minPages && pages < cat.minPages;
+        const note = maxed ? ' (limit reached)' : tooShort ? ` (needs ${cat.minPages}+ pages)` : ` (+${cat.points})`;
+        const value = escapeHtml(cat.label);
+        return `<option value="${value}" ${maxed || tooShort ? 'disabled' : ''} ${cat.label === selected ? 'selected' : ''}>
+                  ${value}${note}</option>`;
+      }).join('');
+
+      // Clear the choice if it just became unavailable
+      if ($('bookCategory').selectedOptions[0]?.disabled) $('bookCategory').value = '';
+    }
+
+    function openReader(username) {
+      const reader = leaderboard.find((r) => r.username === username);
+      const books = allBooks.filter((b) => b.reader === username);
+      const rank = leaderboard.indexOf(reader) + 1;
+
+      $('readerName').textContent = username;
+      $('readerStats').textContent =
+        `Rank ${rank}, ${round(reader.points)} points, ${books.length} books, ${reader.pagesCount.toLocaleString()} pages`;
+      $('readerBooks').innerHTML = books.length ? books.map(bookRow).join('') : '<li class="empty">No books yet.</li>';
+      $('readerDialog').showModal();
+    }
+
+    // ---------- Book lookup ----------
+    // Searches Google Books (with Open Library as backup) through netlify/functions/book-search.mjs
+    const SEARCH_URL = '/.netlify/functions/book-search';
+    let suggestions = [];
+    let activeIndex = -1;
+    let searchTimer = null;
+    let latestSearch = 0;
+
+    function closeSuggestions() {
+      $('suggestions').hidden = true;
+      $('bookTitle').setAttribute('aria-expanded', 'false');
+      $('bookTitle').removeAttribute('aria-activedescendant');
+      activeIndex = -1;
+    }
+
+    function showSuggestions() {
+      if (!suggestions.length) return closeSuggestions();
+
+      $('suggestions').innerHTML = suggestions.map((book, i) => `
+        <li role="option" id="suggestion-${i}" data-index="${i}" aria-selected="${i === activeIndex}">
+          ${book.coverUrl ? `<img src="${escapeHtml(book.coverUrl)}" alt="">` : '<span class="cover-blank"></span>'}
+          <span>
+            <span class="item-title">${escapeHtml(book.title)}</span><br>
+            <span class="item-sub">${escapeHtml((book.authors || []).join(', '))}${book.pages ? `, ${book.pages} pages` : ''}</span>
+          </span>
+        </li>`).join('');
+
+      $('suggestions').hidden = false;
+      $('bookTitle').setAttribute('aria-expanded', 'true');
+      if (activeIndex >= 0) $('bookTitle').setAttribute('aria-activedescendant', `suggestion-${activeIndex}`);
+    }
+
+    async function searchBooks(query) {
+      const searchId = ++latestSearch;
+      try {
+        const response = await fetch(`${SEARCH_URL}?q=${encodeURIComponent(query)}`);
+        const results = await response.json();
+        if (searchId !== latestSearch) return; // a newer search has started; ignore this one
+        suggestions = Array.isArray(results) ? results.slice(0, 6) : [];
+        activeIndex = -1;
+        showSuggestions();
+      } catch (error) {
+        closeSuggestions(); // lookup is a shortcut; the form still works without it
+      }
+    }
+
+    // Fills in the form from the chosen book. Everything stays editable.
+    function chooseSuggestion(index) {
+      const book = suggestions[index];
+      $('bookTitle').value = book.title;
+      $('bookAuthor').value = (book.authors || []).join(', ');
+      if (book.pages) $('bookPages').value = book.pages;
+      closeSuggestions();
+      renderCategoryOptions();
+      $('bookPages').focus();
+    }
+
+    // Waits until typing pauses before searching
+    $('bookTitle').addEventListener('input', () => {
+      clearTimeout(searchTimer);
+      const query = $('bookTitle').value.trim();
+      if (query.length < 3) {
+        latestSearch++;
+        return closeSuggestions();
+      }
+      searchTimer = setTimeout(() => searchBooks(query), 300);
+    });
+
+    $('bookTitle').addEventListener('keydown', (e) => {
+      if ($('suggestions').hidden) return;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        const step = e.key === 'ArrowDown' ? 1 : -1;
+        activeIndex = (activeIndex + step + suggestions.length) % suggestions.length;
+        showSuggestions();
+      } else if (e.key === 'Enter' && activeIndex >= 0) {
+        e.preventDefault();
+        chooseSuggestion(activeIndex);
+      } else if (e.key === 'Escape') {
+        e.preventDefault(); // close the list, not the whole dialog
+        closeSuggestions();
+      }
+    });
+
+    // mousedown fires before the title field loses focus, so the click lands
+    $('suggestions').addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      const option = e.target.closest('li');
+      if (option) chooseSuggestion(Number(option.dataset.index));
+    });
+
+    $('bookTitle').addEventListener('blur', closeSuggestions);
+
+    // ---------- Loading ----------
+    async function refreshDashboard() {
+      try {
+        const season = await callAPI('getSeason');
+        if (season.error) throw new Error(season.error);
+
+        leaderboard = season.leaderboard;
+        allBooks = season.books;
+        categories = season.categories;
+        const myBooks = allBooks.filter((b) => b.reader === currentUser);
+
+        renderShelf();
+        renderStats(myBooks);
+        renderMyBooks(myBooks);
+        renderCategories(myBooks);
+        renderChallenges(season.challenges);
+      } catch (error) {
+        console.error('Failed to load dashboard:', error);
+        $('shelf').innerHTML = '<p class="empty">Standings didn’t load. Refresh the page to try again.</p>';
+      }
+    }
+
+    // ---------- Events ----------
+    $('shelf').addEventListener('click', (e) => {
+      const spine = e.target.closest('.spine');
+      if (spine) openReader(spine.dataset.reader);
+    });
+
+    $('openLogBtn').addEventListener('click', () => {
+      $('logMessage').textContent = '';
+      closeSuggestions();
+      renderCategoryOptions();
+      $('logDialog').showModal();
+    });
+
+    $('bookPages').addEventListener('input', renderCategoryOptions);
+
+    // Any button marked data-close closes its dialog
+    document.querySelectorAll('[data-close]').forEach((btn) =>
+      btn.addEventListener('click', () => btn.closest('dialog').close()));
+
+    $('logForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const message = $('logMessage');
+
+      const book = {
+        title: $('bookTitle').value.trim(),
+        author: $('bookAuthor').value.trim(),
+        pages: parseInt($('bookPages').value, 10),
+        category: $('bookCategory').value || null,
+        isAudiobook: $('bookAudiobook').checked,
+        isGraphicNovel: $('bookGraphic').checked,
+      };
+
+      $('logSubmit').disabled = true;
+      try {
+        const result = await callAPI('addBook', book);
         if (result.error) {
-          showMessage('addBookMessage', result.error, 'error');
+          message.className = 'message error';
+          message.textContent = result.error;
           return;
         }
-
-        showMessage('addBookMessage', 'Book added successfully!', 'success');
-        document.getElementById('addBookForm').reset();
+        $('logForm').reset();
+        $('logDialog').close();
         await refreshDashboard();
       } catch (error) {
-        showMessage('addBookMessage', 'Failed to add book. Please try again.', 'error');
+        message.className = 'message error';
+        message.textContent = 'The book wasn’t logged. Check your connection and try again.';
+      } finally {
+        $('logSubmit').disabled = false;
       }
     });
 
-    async function updateStats() {
-      try {
-        const books = await callAPI('getUserBooks');
-        
-        if (!Array.isArray(books)) {
-          console.error('Invalid books response:', books);
-          return;
-        }
-
-        const totalPoints = books.reduce((sum, b) => sum + b.points, 0);
-        const totalPages = books.reduce((sum, b) => sum + b.pages, 0);
-        const audioCount = books.filter(b => b.isAudiobook).length;
-        const graphicCount = books.filter(b => b.isGraphicNovel).length;
-
-        document.getElementById('booksReadCount').textContent = books.length;
-        document.getElementById('totalPoints').textContent = Math.round(totalPoints * 100) / 100;
-        document.getElementById('totalPages').textContent = totalPages;
-        document.getElementById('audioCount').textContent = audioCount;
-        document.getElementById('graphicCount').textContent = graphicCount;
-      } catch (error) {
-        console.error('Failed to update stats:', error);
-      }
-    }
-
-    async function displayBooks() {
-      try {
-        const books = await callAPI('getUserBooks');
-        
-        if (!Array.isArray(books) || books.length === 0) {
-          document.getElementById('recentBooksContainer').innerHTML = '<div class="loading">No books added yet</div>';
-          return;
-        }
-
-        document.getElementById('recentBooksContainer').innerHTML = books.map(book => `
-          <div class="book-item">
-            <div class="book-info">
-              <div class="book-title">${escapeHtml(book.title)}</div>
-              <div class="book-author">by ${escapeHtml(book.author)}</div>
-              <div class="book-meta">
-                <span class="book-meta-item"><span class="book-meta-label">Pages:</span> ${escapeHtml(book.pages)}</span>
-                <span class="book-meta-item"><span class="book-meta-label">Points:</span> ${escapeHtml(book.points)}</span>
-                ${book.category ? `<span class="book-meta-item"><span class="book-meta-label">Category:</span> ${escapeHtml(book.category)}</span>` : ''}
-              </div>
-              <div class="book-badges">
-                ${book.isAudiobook ? '<span class="badge audiobook">🎧 Audiobook</span>' : ''}
-                ${book.isGraphicNovel ? '<span class="badge graphic">📖 Graphic Novel</span>' : ''}
-              </div>
-            </div>
-            <div style="text-align: right;">
-              <div class="book-points">${escapeHtml(book.points)}</div>
-            </div>
-          </div>
-        `).join('');
-      } catch (error) {
-        console.error('Failed to load books:', error);
-        document.getElementById('recentBooksContainer').innerHTML = '<div class="loading">Failed to load books</div>';
-      }
-    }
-
-    async function displayLeaderboard() {
-      try {
-        const leaderboard = await callAPI('getLeaderboard');
-        
-        if (!Array.isArray(leaderboard) || leaderboard.length === 0) {
-          document.getElementById('leaderboardBody').innerHTML = '<tr><td colspan="5" style="text-align: center; color: #a89080;">No data yet</td></tr>';
-          return;
-        }
-
-        document.getElementById('leaderboardBody').innerHTML = leaderboard.map((item, index) => `
-          <tr>
-            <td class="rank">${index + 1}</td>
-            <td class="name">${escapeHtml(item.username)}</td>
-            <td class="points">${Math.round(item.points * 100) / 100}</td>
-            <td>${item.booksCount}</td>
-            <td>${item.pagesCount}</td>
-          </tr>
-        `).join('');
-      } catch (error) {
-        console.error('Failed to load leaderboard:', error);
-      }
-    }
-
-    async function displayGlobalBooks() {
-      try {
-        const books = await callAPI('getAllBooks');
-        
-        if (!Array.isArray(books) || books.length === 0) {
-          document.getElementById('globalBooksContainer').innerHTML = '<div class="loading">No books yet</div>';
-          return;
-        }
-
-        const grouped = {};
-        books.forEach(book => {
-          if (!grouped[book.reader]) {
-            grouped[book.reader] = [];
-          }
-          grouped[book.reader].push(book);
-        });
-
-        const leaderboard = await callAPI('getLeaderboard');
-        const leaderboardMap = {};
-        leaderboard.forEach(item => {
-          leaderboardMap[item.username] = item;
-        });
-
-        const sorted = Object.entries(grouped).sort((a, b) => {
-          const aPoints = leaderboardMap[a[0]]?.points || 0;
-          const bPoints = leaderboardMap[b[0]]?.points || 0;
-          return bPoints - aPoints;
-        });
-
-        document.getElementById('globalBooksContainer').innerHTML = sorted.map(([reader, readerBooks]) => {
-          const stats = leaderboardMap[reader];
-          return `
-            <div class="person-section">
-              <div class="person-header">
-                <div class="person-name">${escapeHtml(reader)}</div>
-                <div class="person-stats">
-                  <div class="person-stat">Books: <span class="person-stat-value">${readerBooks.length}</span></div>
-                  <div class="person-stat">Points: <span class="person-stat-value">${Math.round(stats.points * 100) / 100}</span></div>
-                  <div class="person-stat">Pages: <span class="person-stat-value">${stats.pagesCount}</span></div>
-                </div>
-              </div>
-              <div class="books-container">
-                ${readerBooks.map(book => `
-                  <div class="book-item">
-                    <div class="book-info">
-                      <div class="book-title">${escapeHtml(book.title)}</div>
-                      <div class="book-author">by ${escapeHtml(book.author)}</div>
-                      <div class="book-meta">
-                        <span class="book-meta-item"><span class="book-meta-label">Pages:</span> ${escapeHtml(book.pages)}</span>
-                        <span class="book-meta-item"><span class="book-meta-label">Points:</span> ${escapeHtml(book.points)}</span>
-                        ${book.category ? `<span class="book-meta-item"><span class="book-meta-label">Category:</span> ${escapeHtml(book.category)}</span>` : ''}
-                      </div>
-                      <div class="book-badges">
-                        ${book.isAudiobook ? '<span class="badge audiobook">🎧 Audiobook</span>' : ''}
-                        ${book.isGraphicNovel ? '<span class="badge graphic">📖 Graphic Novel</span>' : ''}
-                      </div>
-                    </div>
-                  </div>
-                `).join('')}
-              </div>
-            </div>
-          `;
-        }).join('');
-      } catch (error) {
-        console.error('Failed to load global books:', error);
-        document.getElementById('globalBooksContainer').innerHTML = '<div class="loading">Failed to load books</div>';
-      }
-    }
-
-    async function refreshDashboard() {
-      await updateStats();
-      await displayBooks();
-      await displayLeaderboard();
-      await displayGlobalBooks();
-    }
-
-    document.querySelectorAll('.nav-tab').forEach(tab => {
-      tab.addEventListener('click', () => {
-        document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
-        document.querySelectorAll('.tab-content').forEach(c => c.classList.add('hidden'));
-
-        tab.classList.add('active');
-        document.getElementById(tab.dataset.tab + 'Tab').classList.remove('hidden');
-      });
-    });
-
-    document.getElementById('logoutBtn').addEventListener('click', async () => {
-      // Ends the session on the server too, so the token stops working
-      try {
-        await callAPI('logout');
-      } catch (error) {
-        // Log out locally even if the server call fails
-      }
+    $('logoutBtn').addEventListener('click', async () => {
+      try { await callAPI('logout'); } catch (error) { /* log out locally anyway */ }
       goToLogin();
     });
 
-    function showMessage(elementId, message, type) {
-      const element = document.getElementById(elementId);
-      element.className = `message ${type}`;
-      element.textContent = message;
-      element.style.display = 'block';
-
-      if (type === 'success') {
-        setTimeout(() => {
-          element.style.display = 'none';
-        }, 3000);
-      }
+    // ---------- Start ----------
+    if (loadSession()) {
+      $('userInfo').textContent = currentUser;
+      refreshDashboard();
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') refreshDashboard();
+      });
     }
-
-    if (getCurrentUser()) {
-  document.getElementById('userInfo').textContent = 'Logged in as ' + currentUser;
-  refreshDashboard();
-
-  // Refresh when someone comes back to the tab, instead of on a timer
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') refreshDashboard();
-  });
-}
   </script>
 </body>
 </html>

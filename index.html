@@ -3,269 +3,276 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>BOOKBALL - Login</title>
+  <title>Bookball - Log in</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Lora:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
+
   <style>
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
+    /* ---------- Design tokens (same as dashboard.html) ---------- */
+    :root {
+      --blue: #2C308C;
+      --blue-light: #4A4FB5;
+      --platinum: #E3E5EC;
+      --white: #FFFFFF;
+      --ink: #05030B;
+      --muted: #5C5E70;
+      --font: 'Archivo', 'Helvetica Neue', Arial, sans-serif;
     }
+
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+    button, input { font: inherit; color: inherit; }
+    :focus-visible { outline: 3px solid var(--blue-light); outline-offset: 2px; }
+    .hidden { display: none; }
 
     body {
-      font-family: 'Poppins', sans-serif;
-      background: linear-gradient(135deg, #f5ede4 0%, #f9f3ed 50%, #fef6f0 100%);
+      font-family: var(--font);
+      background: var(--platinum);
+      color: var(--ink);
+      line-height: 1.5;
       min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 1rem;
-      color: #5a4a42;
+      display: grid;
+      place-items: center;
+      padding: 1.5rem;
+      overflow-x: hidden;
     }
 
-    .container {
-      width: 100%;
-      max-width: 500px;
+    /* Large blue circle bleeding off the bottom-left corner */
+    body::before {
+      content: '';
+      position: fixed;
+      width: 70vmax;
+      height: 70vmax;
+      left: -35vmax;
+      bottom: -35vmax;
+      border-radius: 50%;
+      background: var(--blue);
+      z-index: -1;
     }
 
+    /* ---------- Card: artwork on the left, form on the right ---------- */
     .card {
-      background: linear-gradient(to bottom, #ffffff, #faf7f4);
-      border: 1px solid rgba(210, 180, 160, 0.3);
-      border-radius: 20px;
-      padding: 3rem 2.5rem;
-      box-shadow: 0 10px 40px rgba(150, 100, 80, 0.1), 0 2px 8px rgba(150, 100, 80, 0.06);
-      animation: slideUp 0.5s ease-out;
+      width: min(960px, 100%);
+      display: grid;
+      grid-template-columns: 1.1fr 1fr;
+      background: var(--white);
+      border-radius: 24px;
+      overflow: hidden;
+      box-shadow: 0 30px 60px rgba(5, 3, 11, 0.12);
     }
 
-    @keyframes slideUp {
-      from {
-        opacity: 0;
-        transform: translateY(20px);
-      }
-      to {
-        opacity: 1;
-        transform: translateY(0);
-      }
-    }
+    .art { position: relative; min-height: 540px; }
 
-    h1 {
-      font-family: 'Lora', serif;
-      font-size: 32px;
-      font-weight: 600;
-      margin-bottom: 8px;
-      color: #8b6f47;
+    .monogram {
+      position: absolute;
+      top: 2rem;
+      left: 2rem;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      width: 40px;
+      height: 48px;
+      border: 2px solid var(--ink);
+      font-size: 11px;
+      font-weight: 700;
       text-align: center;
+      align-content: space-evenly;
+      background: linear-gradient(var(--ink), var(--ink)) center / 1.5px 60% no-repeat;
     }
 
-    .subtitle {
-      text-align: center;
-      color: #a89080;
-      font-size: 15px;
-      margin-bottom: 2.5rem;
-      font-weight: 400;
+    .frame {
+      position: absolute;
+      inset: 16% 18% 16% 32%;
+      border: 6px solid var(--blue);
     }
 
-    .hidden {
-      display: none;
+    .wordmark {
+      position: absolute;
+      top: 40%;
+      left: 2rem;
+      font-size: clamp(2.25rem, 4.5vw, 3.5rem);
+      font-weight: 800;
+      font-stretch: 125%;
+      letter-spacing: 0.14em;
+      line-height: 1;
     }
 
-    .form-group {
-      margin-bottom: 1.75rem;
+    .shapes {
+      position: absolute;
+      right: 10%;
+      bottom: 22%;
+      display: grid;
+      grid-template-columns: repeat(2, 64px);
+      gap: 8px;
     }
 
-    label {
-      display: block;
-      font-size: 14px;
-      font-weight: 500;
-      color: #8b6f47;
-      margin-bottom: 8px;
-      letter-spacing: 0.3px;
+    .shape { width: 64px; height: 64px; }
+    .shape.quarter { background: var(--blue); border-radius: 64px 0 0 0; }
+    .shape.square  { border: 8px solid var(--ink); }
+    .shape.circle  { background: var(--platinum); border-radius: 50%; }
+    .shape.half    { background: var(--blue-light); border-radius: 64px 64px 0 0; }
+
+    .tagline {
+      position: absolute;
+      left: 2rem;
+      bottom: 2rem;
+      font-size: 0.875rem;
+      color: var(--muted);
     }
 
-    input[type="text"],
-    input[type="email"],
-    input[type="password"] {
+    /* ---------- Form side ---------- */
+    .form-side {
+      padding: 3.5rem 3rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    h1 { font-size: 2rem; font-weight: 800; font-stretch: 115%; line-height: 1.1; margin-bottom: 0.5rem; }
+    .subtitle { color: var(--muted); margin-bottom: 2rem; }
+
+    .field { display: flex; flex-direction: column; gap: 0.375rem; margin-bottom: 1.125rem; }
+    .field label { font-size: 0.875rem; font-weight: 600; }
+    .hint { font-size: 0.8125rem; color: var(--muted); }
+
+    .field input {
+      padding: 0.75rem 0.875rem;
+      border: 2px solid var(--platinum);
+      border-radius: 10px;
+      background: var(--white);
+    }
+
+    .field input:focus { border-color: var(--blue); outline: none; }
+
+    .btn {
       width: 100%;
-      padding: 12px 16px;
-      border: 2px solid #e8d5c4;
-      border-radius: 12px;
-      font-size: 15px;
-      font-family: 'Poppins', sans-serif;
-      background-color: #fefbf8;
-      color: #5a4a42;
-      transition: all 0.3s ease;
-    }
-
-    input[type="text"]:focus,
-    input[type="email"]:focus,
-    input[type="password"]:focus {
-      outline: none;
-      border-color: #d4a574;
-      background-color: #fffcf9;
-      box-shadow: 0 0 0 3px rgba(212, 165, 116, 0.1);
-    }
-
-    input[type="text"]::placeholder,
-    input[type="email"]::placeholder,
-    input[type="password"]::placeholder {
-      color: #c4a892;
-    }
-
-    button {
-      width: 100%;
-      padding: 12px 16px;
-      border-radius: 12px;
-      font-size: 15px;
-      font-weight: 600;
-      cursor: pointer;
+      margin-top: 0.5rem;
+      padding: 0.875rem 1.5rem;
       border: none;
-      transition: all 0.3s ease;
-      font-family: 'Poppins', sans-serif;
-      letter-spacing: 0.3px;
+      border-radius: 999px;
+      background: var(--blue);
+      color: var(--white);
+      font-weight: 700;
+      cursor: pointer;
     }
 
-    .btn-primary {
-      background: linear-gradient(135deg, #d4a574 0%, #c9986a 100%);
-      color: white;
-      box-shadow: 0 4px 15px rgba(212, 165, 116, 0.3);
+    .btn:disabled { opacity: 0.6; cursor: wait; }
+
+    .message { padding: 0.75rem 1rem; border-radius: 10px; font-size: 0.875rem; margin-bottom: 1.25rem; }
+    .message.error { background: #FBEAEA; color: #B3261E; }
+    .message.success { background: var(--platinum); color: var(--blue); }
+
+    /* Page links; the current page is struck through, like the portfolio's project list */
+    .page-nav { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; margin-top: 2.5rem; font-size: 0.875rem; }
+    .page-nav a { color: var(--ink); font-weight: 600; text-decoration: none; }
+    .page-nav a:hover { color: var(--blue); }
+    .page-nav a[aria-current="page"] {
+      color: var(--muted);
+      text-decoration: line-through;
+      text-decoration-color: var(--blue);
+      text-decoration-thickness: 2px;
     }
 
-    .btn-primary:hover {
-      background: linear-gradient(135deg, #c9986a 0%, #be8d60 100%);
-      box-shadow: 0 6px 20px rgba(212, 165, 116, 0.4);
-      transform: translateY(-2px);
+    /* ---------- Phones ---------- */
+    @media (max-width: 760px) {
+      .card { grid-template-columns: 1fr; }
+      .art { min-height: 220px; }
+      .frame { inset: 14% 8% 14% 45%; }
+      .shapes { right: 12%; bottom: 20%; grid-template-columns: repeat(2, 40px); gap: 5px; }
+      .shape { width: 40px; height: 40px; }
+      .shape.square { border-width: 5px; }
+      .tagline { display: none; }
+      .form-side { padding: 2rem 1.5rem 2.5rem; }
     }
-
-    .error {
-      padding: 12px 16px;
-      background: linear-gradient(135deg, #fce4ec 0%, #f8bbd0 100%);
-      color: #c2185b;
-      border: 1px solid #f48fb1;
-      border-radius: 12px;
-      font-size: 14px;
-      margin-bottom: 1rem;
-    }
-
-    .auth-links {
-      text-align: center;
-      font-size: 14px;
-      color: #a89080;
-      margin-top: 1.75rem;
-      line-height: 2;
-    }
-
-    .auth-links a {
-      color: #8b6f47;
-      font-weight: 500;
-      text-decoration: underline;
-      text-underline-offset: 3px;
-    }
-
-    .auth-links a:hover,
-    .auth-links a:focus-visible {
-      color: #be8d60;
-    }
-
   </style>
 </head>
+
 <body>
-  <div class="container">
-    <div id="loginPage" class="card">
-      <h1>Bookball</h1>
-      <p class="subtitle">Track your reading journey</p>
+  <main class="card">
+    <div class="art" aria-hidden="true">
+      <div class="monogram"><span>B</span><span>B</span><span>20</span><span>26</span></div>
+      <div class="frame"></div>
+      <div class="shapes">
+        <div class="shape quarter"></div><div class="shape square"></div>
+        <div class="shape circle"></div><div class="shape half"></div>
+      </div>
+      <div class="wordmark">BOOKBALL</div>
+      <p class="tagline">The book club reading challenge</p>
+    </div>
+
+    <div class="form-side">
+      <h1>Log in</h1>
+      <p class="subtitle">Pick up where you left off.</p>
 
       <form id="loginForm">
-        <div id="loginErrorMessage" class="error hidden"></div>
+        <div id="message" class="message hidden" role="status"></div>
 
-        <div class="form-group">
+        <div class="field">
           <label for="email">Email</label>
-          <input type="email" id="email" placeholder="you@example.com" autocomplete="email" required>
+          <input type="email" id="email" autocomplete="email" required>
         </div>
 
-        <div class="form-group">
+        <div class="field">
           <label for="password">Password</label>
-          <input type="password" id="password" placeholder="Enter your password" autocomplete="current-password" required>
+          <input type="password" id="password" autocomplete="current-password" required>
         </div>
 
-        <button type="submit" class="btn-primary">Log in</button>
+        <button type="submit" class="btn" id="submitBtn">Log in</button>
       </form>
 
-      <div class="auth-links">
-        <div>New to Bookball? <a href="signup.html">Create an account</a></div>
-        <div><a href="reset-password.html">Forgot your password?</a></div>
-      </div>
+      <nav class="page-nav">
+        <a href="index.html" aria-current="page">Log in</a>
+        <a href="signup.html">Create account</a>
+        <a href="reset-password.html">Reset password</a>
+      </nav>
     </div>
-  </div>
+  </main>
 
   <script>
     const API_URL = '/.netlify/functions/api';
 
-    const loginForm = document.getElementById('loginForm');
-    const emailInput = document.getElementById('email');
-    const passwordInput = document.getElementById('password');
-    const loginErrorMessage = document.getElementById('loginErrorMessage');
+    function showMessage(text, type) {
+      const el = document.getElementById('message');
+      el.className = `message ${type}`;
+      el.textContent = text;
+    }
 
-    loginForm.addEventListener('submit', async (e) => {
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
       e.preventDefault();
-      await handleLogin();
-    });
+      const email = document.getElementById('email').value.trim();
+      const password = document.getElementById('password').value;
+      const btn = document.getElementById('submitBtn');
 
-    async function handleLogin() {
-      loginErrorMessage.classList.add('hidden');
-
-      const email = emailInput.value.trim();
-      const password = passwordInput.value;
-
-      if (!email || !password) {
-        showLoginError('Email and password are required');
-        return;
-      }
-
+      btn.disabled = true;
       try {
         const response = await fetch(API_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'login', email, password })
+          body: JSON.stringify({ action: 'login', email, password }),
         });
         const result = await response.json();
 
         if (result.error) {
-          showLoginError(result.error);
+          showMessage(result.error, 'error');
           return;
         }
 
         // The token proves to the server who is logged in
-        localStorage.setItem('session', JSON.stringify({
-          username: result.username,
-          token: result.token
-        }));
-
+        localStorage.setItem('session', JSON.stringify({ username: result.username, token: result.token }));
         window.location.href = 'dashboard.html';
       } catch (error) {
-        showLoginError('Login failed. Please try again.');
+        showMessage('Couldn’t log in. Check your connection and try again.', 'error');
+      } finally {
+        btn.disabled = false;
       }
-    }
-
-    function showLoginError(msg) {
-      loginErrorMessage.textContent = msg;
-      loginErrorMessage.classList.remove('hidden');
-    }
+    });
 
     // Already logged in? Go straight to the dashboard
-    function checkSession() {
-      try {
-        const session = JSON.parse(localStorage.getItem('session'));
-        if (session && session.token) {
-          window.location.href = 'dashboard.html';
-        }
-      } catch (error) {
-        localStorage.removeItem('session');
-      }
+    try {
+      const session = JSON.parse(localStorage.getItem('session'));
+      if (session && session.token) window.location.href = 'dashboard.html';
+    } catch (error) {
+      localStorage.removeItem('session');
     }
-
-    checkSession();
   </script>
 </body>
 </html>
