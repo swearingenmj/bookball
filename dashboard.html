@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Bookball 2026</title>
+  <title>Bookball</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
@@ -18,6 +18,7 @@
       --white: #FFFFFF;
       --ink: #05030B;
       --muted: #5C5E70;
+      --sand: #A69658;
 
       --font: 'Archivo', 'Helvetica Neue', Arial, sans-serif;
       --gap: 1.25rem;
@@ -127,16 +128,17 @@
     }
 
     .spine {
-      flex: 0 0 52px;
+      position: relative;
+      flex: none;
       border: none;
       border-radius: 4px 4px 0 0;
-      color: var(--white);
       cursor: pointer;
+      overflow: hidden;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: space-between;
-      padding: 0.75rem 0 0.625rem;
+      padding: 1.25rem 0 0.625rem;
       transition: transform 0.2s ease;
     }
 
@@ -154,15 +156,42 @@
 
     .spine-points { font-size: 0.75rem; font-weight: 600; }
 
-    /* Spine colors rotate so the shelf looks like real books */
-    .spine:nth-child(5n+1) { background: var(--blue); }
-    .spine:nth-child(5n+2) { background: var(--ink); }
-    .spine:nth-child(5n+3) { background: var(--blue-light); }
-    .spine:nth-child(5n+4) { background: var(--platinum); color: var(--ink); }
-    .spine:nth-child(5n+5) { background: var(--blue-dark); }
+    /* Spine colors. Each reader keeps the same color in both shelf orders. */
+    .c-blue       { background: var(--blue); color: var(--white); }
+    .c-sand       { background: var(--sand); color: var(--ink); }
+    .c-ink        { background: var(--ink); color: var(--white); }
+    .c-platinum   { background: var(--platinum); color: var(--ink); }
+    .c-white      { background: var(--white); color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink); }
+    .c-blue-light { background: var(--blue-light); color: var(--white); }
+    .c-blue-dark  { background: var(--blue-dark); color: var(--white); }
 
-    /* Marks your own book on the shelf */
-    .spine.is-you { box-shadow: inset 0 6px 0 var(--white), inset 0 10px 0 rgba(0, 0, 0, 0.25); }
+    /* Marks your own book with a band in the spine's text color */
+    .spine.is-you::after {
+      content: '';
+      position: absolute;
+      top: 0.5rem;
+      left: 22%;
+      right: 22%;
+      height: 3px;
+      background: currentColor;
+    }
+
+    .shelf-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 1.25rem; }
+    .shelf-head h2 { margin-bottom: 0; }
+
+    .toggle { display: inline-flex; background: var(--platinum); border-radius: 999px; padding: 3px; }
+
+    .toggle button {
+      border: none;
+      background: transparent;
+      border-radius: 999px;
+      padding: 0.375rem 0.875rem;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .toggle button[aria-pressed="true"] { background: var(--white); }
 
     .shelf-note { margin-top: 0.875rem; font-size: 0.875rem; color: var(--muted); }
 
@@ -355,7 +384,7 @@
   <header class="header">
     <div class="brand">
       <div class="monogram" aria-hidden="true">
-        <span>B</span><span>B</span><span>20</span><span>26</span>
+        <span>B</span><span>B</span><span id="yearStart"></span><span id="yearEnd"></span>
       </div>
       <span class="wordmark">BOOKBALL</span>
     </div>
@@ -368,9 +397,15 @@
   <main class="grid">
     <!-- Standings: one book spine per reader -->
     <section class="tile shelf-tile">
-      <h2>Standings</h2>
+      <div class="shelf-head">
+        <h2>Standings</h2>
+        <div class="toggle" role="group" aria-label="Shelf order">
+          <button type="button" data-order="shelf" aria-pressed="true">Bookshelf</button>
+          <button type="button" data-order="ranked" aria-pressed="false">By points</button>
+        </div>
+      </div>
       <div class="shelf" id="shelf"><p class="empty">Loading standings…</p></div>
-      <p class="shelf-note">Taller books have more points. Select a book to see what that reader has logged.</p>
+      <p class="shelf-note">Taller books mean more books read, and wider books mean more pages. Select one to see that reader’s list.</p>
     </section>
 
     <!-- Your stats -->
@@ -537,18 +572,59 @@
     }
 
     // ---------- Rendering ----------
+    // The year is set once, in api.js
+    function showSeasonYear(year) {
+      const text = String(year);
+      $('yearStart').textContent = text.slice(0, 2);
+      $('yearEnd').textContent = text.slice(2);
+      document.title = `Bookball ${text}`;
+    }
+
+    // Spine colors, assigned by name so each reader always gets the same one
+    const SPINE_COLORS = ['c-blue', 'c-sand', 'c-ink', 'c-platinum', 'c-white', 'c-blue-light', 'c-blue-dark'];
+
+    // Turns a name into a fixed number, for a "random" order that doesn't reshuffle on every refresh
+    function hashName(text) {
+      let hash = 0;
+      for (const ch of text) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+      return hash;
+    }
+
+    function getShelfOrder() {
+      try { return localStorage.getItem('shelfOrder') || 'shelf'; } catch (error) { return 'shelf'; }
+    }
+
+    function setShelfOrder(order) {
+      try { localStorage.setItem('shelfOrder', order); } catch (error) { /* just won't be remembered */ }
+      document.querySelectorAll('.toggle button').forEach((btn) =>
+        btn.setAttribute('aria-pressed', String(btn.dataset.order === order)));
+      if (leaderboard.length) renderShelf(); // otherwise the data hasn't loaded yet
+    }
+
     function renderShelf() {
       if (!leaderboard.length) {
         $('shelf').innerHTML = '<p class="empty">No books logged yet. The first one starts the shelf.</p>';
         return;
       }
-      const top = Math.max(...leaderboard.map((r) => r.points), 1);
-      $('shelf').innerHTML = leaderboard.map((reader, i) => {
-        const height = 130 + (Math.max(reader.points, 0) / top) * 160;
+
+      const mostBooks = Math.max(...leaderboard.map((r) => r.booksCount), 1);
+      const mostPages = Math.max(...leaderboard.map((r) => r.pagesCount), 1);
+      const rankOf = new Map(leaderboard.map((r, i) => [r.username, i + 1]));
+
+      // "By points" uses the leaderboard order; "Bookshelf" mixes readers like a real shelf
+      const readers = getShelfOrder() === 'ranked'
+        ? leaderboard
+        : [...leaderboard].sort((a, b) => hashName(a.username) - hashName(b.username));
+
+      $('shelf').innerHTML = readers.map((reader) => {
+        const height = 130 + (reader.booksCount / mostBooks) * 170; // 130 to 300px
+        const width = 40 + (reader.pagesCount / mostPages) * 44;    // 40 to 84px
+        const color = SPINE_COLORS[hashName('color:' + reader.username) % SPINE_COLORS.length];
         const you = reader.username === currentUser ? ' is-you' : '';
         return `
-          <button class="spine${you}" style="height:${height}px" data-reader="${escapeHtml(reader.username)}"
-                  aria-label="${escapeHtml(reader.username)}, rank ${i + 1}, ${round(reader.points)} points">
+          <button class="spine ${color}${you}" style="height:${height}px; width:${width}px"
+                  data-reader="${escapeHtml(reader.username)}"
+                  aria-label="${escapeHtml(reader.username)}, rank ${rankOf.get(reader.username)}, ${round(reader.points)} points">
             <span class="spine-name">${escapeHtml(reader.username)}</span>
             <span class="spine-points">${Math.round(reader.points)}</span>
           </button>`;
@@ -748,6 +824,7 @@
         leaderboard = season.leaderboard;
         allBooks = season.books;
         categories = season.categories;
+        showSeasonYear(season.season);
         const myBooks = allBooks.filter((b) => b.reader === currentUser);
 
         renderShelf();
@@ -762,6 +839,9 @@
     }
 
     // ---------- Events ----------
+    document.querySelectorAll('.toggle button').forEach((btn) =>
+      btn.addEventListener('click', () => setShelfOrder(btn.dataset.order)));
+
     $('shelf').addEventListener('click', (e) => {
       const spine = e.target.closest('.spine');
       if (spine) openReader(spine.dataset.reader);
@@ -820,6 +900,7 @@
     // ---------- Start ----------
     if (loadSession()) {
       $('userInfo').textContent = currentUser;
+      setShelfOrder(getShelfOrder());
       refreshDashboard();
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible') refreshDashboard();

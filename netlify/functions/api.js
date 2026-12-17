@@ -16,12 +16,12 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const NAME_PATTERN = /^[A-Za-z0-9 .'-]{2,30}$/;
 
 // Actions anyone can call without being logged in
-const PUBLIC_ACTIONS = ['login', 'signup', 'requestPasswordReset', 'resetPassword'];
+const PUBLIC_ACTIONS = ['login', 'signup', 'requestPasswordReset', 'resetPassword', 'getSeasonYear'];
 
 // ---------- Season rules ----------
-// Each January: change SEASON to the new year and update CATEGORIES.
+// SEASON is the only place the year is set. Every page, category name and date filter reads it.
 // Only books logged during SEASON count toward the standings.
-const SEASON = 2026;
+const SEASON = 2027;
 
 const BOOK_POINTS = 0.25;      // every book
 const PAGE_POINTS = 0.005;     // per page
@@ -31,10 +31,10 @@ const CHALLENGE_POINTS = { completed: 1, failed: -1 };
 // points: earned for each book in the category, up to max books.
 // minPages: the category only applies to books at least this long.
 const CATEGORIES = [
-  { label: 'A book published in 2026', points: 1, max: 2 },
+  { label: `A book published in ${SEASON}`, points: 1, max: 2 },
   { label: 'A book that was banned at some point', points: 1, max: 2 },
   { label: 'A book published outside of the top 4 publishing countries', points: 1, max: 2 },
-  { label: 'A book that was a 2025 National Book Award finalist or winner', points: 1, max: 2 },
+  { label: `A book that was a ${SEASON - 1} National Book Award finalist or winner`, points: 1, max: 2 },
   { label: 'A book that is considered a "classic"', points: 1, max: 1 },
   { label: 'The final book of a series (at least 3 books)', points: 1, max: 1 },
   { label: 'A book that changes or challenges your perspective', points: 1, max: 2 },
@@ -153,6 +153,9 @@ exports.handler = async (event) => {
         break;
       case 'logout':
         result = await handleLogout(db, token);
+        break;
+      case 'getSeasonYear':
+        result = { season: SEASON }; // lets the login pages show the year
         break;
       case 'getSeason':
         result = await handleGetSeason(db);
@@ -375,7 +378,9 @@ async function handleGetSeason(db) {
   ]);
 
   const { leaderboard, books: scoredBooks } = scoreSeason(users, books, challenges);
-  const month = new Date().getMonth() + 1;
+  // Before the season starts, show January's challenge; after it ends, December's
+  const today = new Date();
+  const month = today.getFullYear() < SEASON ? 1 : today.getFullYear() > SEASON ? 12 : today.getMonth() + 1;
 
   return {
     season: SEASON,

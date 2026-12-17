@@ -189,7 +189,7 @@
 <body>
   <main class="card">
     <div class="art" aria-hidden="true">
-      <div class="monogram"><span>B</span><span>B</span><span>20</span><span>26</span></div>
+      <div class="monogram"><span>B</span><span>B</span><span class="year-start"></span><span class="year-end"></span></div>
       <div class="frame"></div>
       <div class="shapes">
         <div class="shape quarter"></div><div class="shape square"></div>
@@ -229,6 +229,20 @@
 
   <script>
     const API_URL = '/.netlify/functions/api';
+
+    // Shows the season year in the monogram. The year itself is set in api.js.
+    fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'getSeasonYear' }),
+    })
+      .then((response) => response.json())
+      .then(({ season }) => {
+        const year = String(season || '');
+        document.querySelector('.year-start').textContent = year.slice(0, 2);
+        document.querySelector('.year-end').textContent = year.slice(2);
+      })
+      .catch(() => { /* the monogram just shows BB */ });
 
     function showMessage(text, type) {
       const el = document.getElementById('message');
