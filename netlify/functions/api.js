@@ -21,7 +21,7 @@ const PUBLIC_ACTIONS = ['login', 'signup', 'requestPasswordReset', 'resetPasswor
 // ---------- Season rules ----------
 // SEASON is the only place the year is set. Every page, category name and date filter reads it.
 // Only books logged during SEASON count toward the standings.
-const SEASON = 2027;
+const SEASON = 2026;
 
 const BOOK_POINTS = 0.25;      // every book
 const PAGE_POINTS = 0.005;     // per page
@@ -116,7 +116,11 @@ async function getSessionUser(db, token) {
     tokenHash: hashToken(token),
     expiresAt: { $gt: new Date() }
   });
-  return session ? session.username : null;
+  if (!session) return null;
+
+  // Records each member's last visit. Only visible in the database, never on the site.
+  await db.collection('users').updateOne({ username: session.username }, { $set: { lastSeenAt: new Date() } });
+  return session.username;
 }
 
 // ---------- Request handler ----------
@@ -163,6 +167,12 @@ exports.handler = async (event) => {
       case 'addBook':
         result = await handleAddBook(db, username, data);
         break;
+      case 'editBook':
+        result = await handleEditBook(db, username, data);
+        break;
+      case 'deleteAccount':
+        result = await handleDeleteAccount(db, username, data);
+        break;
       case 'deleteBook':
         result = await handleDeleteBook(db, username, data);
         break;
@@ -195,6 +205,7 @@ async function handleLogin(db, { email, password }) {
   }
 
   await db.collection('loginLog').insertOne({ username: user.username, timestamp: new Date() });
+  await db.collection('users').updateOne({ _id: user._id }, { $set: { lastSeenAt: new Date() } });
 
   const token = await createSession(db, user.username);
   return { username: user.username, token };
@@ -241,7 +252,8 @@ async function handleSignup(db, { name, email, password, inviteCode }) {
     username: name,
     email,
     passwordHash,
-    createdAt: new Date().toISOString()
+    createdAt: new Date().toISOString(),
+    lastSeenAt: new Date()
   });
 
   const token = await createSession(db, name);
@@ -336,9 +348,12 @@ function scoreSeason(users, books, challenges) {
   }
 
   // Oldest first, so a category's limit goes to the earliest books in it
+  // Books left behind by a deleted member are ignored
+  const memberBooks = books.filter((book) => totals[book.reader]);
+
   const categoryUses = {};
-  const scoredBooks = books.map((book) => {
-    const reader = (totals[book.reader] ??= { username: book.reader, points: 0, booksCount: 0, pagesCount: 0 });
+  const scoredBooks = memberBooks.map((book) => {
+    const reader = totals[book.reader];
     const uses = (categoryUses[book.reader] ??= {});
 
     let categoryPoints = 0;
@@ -384,6 +399,7 @@ async function handleGetSeason(db) {
 
   return {
     season: SEASON,
+    month, // which month the challenges are for
     categories: CATEGORIES,
     leaderboard,
     books: scoredBooks,
@@ -392,11 +408,13 @@ async function handleGetSeason(db) {
 }
 
 // ---------- Books ----------
-async function handleAddBook(db, username, { title, author, pages, category, isAudiobook, isGraphicNovel }) {
-  title = (title || '').trim();
-  author = (author || '').trim();
-  pages = Number(pages);
-  category = category || null;
+// Checks a book's details. Returns { error } or { book } with cleaned-up values.
+// excludeId: when editing, the book being edited doesn't count against its own category limit.
+async function validateBook(db, username, input, excludeId = null) {
+  const title = (input.title || '').trim();
+  const author = (input.author || '').trim();
+  const pages = Number(input.pages);
+  const category = input.category || null;
 
   if (!title || !author || !pages) {
     return { error: 'Title, author and pages are required' };
@@ -416,25 +434,55 @@ async function handleAddBook(db, username, { title, author, pages, category, isA
     if (rule.minPages && pages < rule.minPages) {
       return { error: `That category needs a book with at least ${rule.minPages} pages` };
     }
-    const used = await db.collection('books').countDocuments(seasonBooksQuery({ reader: username, category }));
-    if (used >= rule.max) {
+    const filter = seasonBooksQuery({ reader: username, category });
+    if (excludeId) filter._id = { $ne: excludeId };
+    if (await db.collection('books').countDocuments(filter) >= rule.max) {
       return { error: 'You\'ve already used that category the maximum number of times' };
     }
   }
 
+  return {
+    book: {
+      title,
+      author,
+      pages,
+      category,
+      isAudiobook: input.isAudiobook === true,
+      isGraphicNovel: input.isGraphicNovel === true,
+    }
+  };
+}
+
+async function handleAddBook(db, username, input) {
+  const { error, book } = await validateBook(db, username, input);
+  if (error) return { error };
+
   // Points aren't saved here; they're worked out in scoreSeason
   const result = await db.collection('books').insertOne({
+    ...book,
     reader: username, // always the logged-in person, never a name sent by the browser
-    title,
-    author,
-    pages,
-    category,
-    isAudiobook: isAudiobook === true,
-    isGraphicNovel: isGraphicNovel === true,
     addedAt: new Date().toISOString()
   });
 
   return { success: true, bookId: result.insertedId };
+}
+
+async function handleEditBook(db, username, { bookId, ...input }) {
+  if (!bookId || !ObjectId.isValid(bookId)) {
+    return { error: 'Book ID required' };
+  }
+  const id = new ObjectId(bookId);
+
+  const { error, book } = await validateBook(db, username, input, id);
+  if (error) return { error };
+
+  // Only changes the book if it belongs to the logged-in person. addedAt stays the same.
+  const result = await db.collection('books').updateOne({ _id: id, reader: username }, { $set: book });
+  if (result.matchedCount === 0) {
+    return { error: 'Book not found' };
+  }
+
+  return { success: true };
 }
 
 async function handleDeleteBook(db, username, { bookId }) {
@@ -447,6 +495,26 @@ async function handleDeleteBook(db, username, { bookId }) {
   if (result.deletedCount === 0) {
     return { error: 'Book not found' };
   }
+
+  return { success: true };
+}
+
+// ---------- Deleting an account ----------
+// Asks for the password again, then removes the member and everything tied to them
+async function handleDeleteAccount(db, username, { password }) {
+  const user = await db.collection('users').findOne({ username });
+  if (!user || !password || !(await bcrypt.compare(password, user.passwordHash))) {
+    return { error: 'That password isn\'t right' };
+  }
+
+  await Promise.all([
+    db.collection('books').deleteMany({ reader: username }),
+    db.collection('sessions').deleteMany({ username }),
+    db.collection('loginLog').deleteMany({ username }),
+    db.collection('passwordResets').deleteMany({ email: user.email }),
+    db.collection('challenges').updateMany({}, { $pull: { participants: { reader: username } } }),
+  ]);
+  await db.collection('users').deleteOne({ _id: user._id });
 
   return { success: true };
 }

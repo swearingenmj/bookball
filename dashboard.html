@@ -238,6 +238,10 @@
     .btn-blue { background: var(--blue); color: var(--white); }
     .btn-plain { background: var(--platinum); color: var(--ink); }
     .btn:disabled { opacity: 0.6; cursor: wait; }
+    .btn-danger { background: #B3261E; color: var(--white); }
+    #deleteBookBtn { margin-left: auto; }
+    .edit-link { font-size: 0.8125rem; margin-top: 0.25rem; }
+    .item-end { text-align: right; }
 
     /* ---------- Lists (books, challenges) ---------- */
     .list { list-style: none; max-height: 420px; overflow-y: auto; }
@@ -390,6 +394,7 @@
     </div>
     <div class="user">
       <span id="userInfo"></span>
+      <button class="link-button" id="accountBtn">Account</button>
       <button class="link-button" id="logoutBtn">Log out</button>
     </div>
   </header>
@@ -488,6 +493,29 @@
       <div class="actions">
         <button type="submit" class="btn btn-blue" id="logSubmit">Log book</button>
         <button type="button" class="btn btn-plain" data-close>Cancel</button>
+        <button type="button" class="btn btn-danger" id="deleteBookBtn" hidden>Delete</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Account: deleting your account -->
+  <dialog id="accountDialog" aria-labelledby="accountTitle">
+    <div class="dialog-head">
+      <h2 id="accountTitle">Delete your account</h2>
+      <button class="close" data-close aria-label="Close">×</button>
+    </div>
+    <p class="item-sub" style="margin-bottom: 1.25rem">
+      This permanently removes your account, your books and your challenge entries. It can’t be undone.
+    </p>
+    <div class="message" id="accountMessage" role="status"></div>
+    <form id="accountForm">
+      <div class="field">
+        <label for="accountPassword">Enter your password to confirm</label>
+        <input type="password" id="accountPassword" autocomplete="current-password" required>
+      </div>
+      <div class="actions">
+        <button type="submit" class="btn btn-danger" id="accountDeleteBtn">Delete my account</button>
+        <button type="button" class="btn btn-plain" data-close>Cancel</button>
       </div>
     </form>
   </dialog>
@@ -514,6 +542,7 @@
     let leaderboard = [];
     let allBooks = [];
     let categories = []; // this season's categories, sent by the API
+    let editingId = null; // the book being edited, or null when logging a new one
 
     // ---------- Helpers ----------
     const $ = (id) => document.getElementById(id);
@@ -526,7 +555,7 @@
         .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     }
 
-    function bookRow(book) {
+    function bookRow(book, editable = false) {
       const tags = [book.isAudiobook && 'Audiobook', book.isGraphicNovel && 'Graphic novel', book.category]
         .filter(Boolean).map(escapeHtml).join(', ');
       return `
@@ -535,7 +564,10 @@
             <div class="item-title">${escapeHtml(book.title)}</div>
             <div class="item-sub">${escapeHtml(book.author)}, ${escapeHtml(book.pages)} pages${tags ? '<br>' + tags : ''}</div>
           </div>
-          <div class="item-points">${round(book.points)}</div>
+          <div class="item-end">
+            <div class="item-points">${round(book.points)}</div>
+            ${editable ? `<button class="link-button edit-link" data-edit="${escapeHtml(book._id)}">Edit</button>` : ''}
+          </div>
         </li>`;
     }
 
@@ -617,14 +649,15 @@
         : [...leaderboard].sort((a, b) => hashName(a.username) - hashName(b.username));
 
       $('shelf').innerHTML = readers.map((reader) => {
-        const height = 130 + (reader.booksCount / mostBooks) * 170; // 130 to 300px
-        const width = 40 + (reader.pagesCount / mostPages) * 44;    // 40 to 84px
+        // Sizes are relative to the top reader and capped, so the shelf stays tidy
+        const height = 150 + (reader.booksCount / mostBooks) * 110; // 150 to 260px
+        const width = 36 + (reader.pagesCount / mostPages) * 28;    // 36 to 64px
         const color = SPINE_COLORS[hashName('color:' + reader.username) % SPINE_COLORS.length];
         const you = reader.username === currentUser ? ' is-you' : '';
         return `
           <button class="spine ${color}${you}" style="height:${height}px; width:${width}px"
                   data-reader="${escapeHtml(reader.username)}"
-                  aria-label="${escapeHtml(reader.username)}, rank ${rankOf.get(reader.username)}, ${round(reader.points)} points">
+                  aria-label="${escapeHtml(reader.username)}, rank ${rankOf.get(reader.username)}, ${round(reader.points)} points>
             <span class="spine-name">${escapeHtml(reader.username)}</span>
             <span class="spine-points">${Math.round(reader.points)}</span>
           </button>`;
@@ -643,7 +676,7 @@
 
     function renderMyBooks(myBooks) {
       $('myBooks').innerHTML = myBooks.length
-        ? myBooks.map(bookRow).join('')
+        ? myBooks.map((book) => bookRow(book, true)).join('')
         : '<li class="empty">You haven’t logged a book yet. Use “Log a book” to add your first.</li>';
     }
 
@@ -668,8 +701,8 @@
       }).join('');
     }
 
-    function renderChallenges(challenges) {
-      const month = new Date().toLocaleString('en-US', { month: 'long' });
+    function renderChallenges(challenges, monthNumber) {
+      const month = new Date(2000, monthNumber - 1).toLocaleString('en-US', { month: 'long' });
       $('challengeHeading').textContent = `${month} challenge`;
 
       if (!Array.isArray(challenges) || !challenges.length) {
@@ -680,6 +713,7 @@
       const statusText = { accepted: 'Reading', completed: 'Finished', failed: 'Didn’t finish' };
       $('challenges').innerHTML = challenges.map((c) => `
         <p class="item-title">${escapeHtml(c.book)}</p>
+        <p class="item-sub">${c.author ? 'by ' + escapeHtml(c.author) + '. ' : ''}${c.theme ? escapeHtml(c.theme) + '.' : ''}</p>
         <p class="item-sub">Challenged by ${escapeHtml(c.challenger)}${c.deadline ? ', due ' + escapeHtml(c.deadline) : ''}</p>
         <ul class="list">
           ${(c.participants || []).map((p) => `
@@ -693,7 +727,7 @@
     // Builds the category dropdown, turning off categories you've maxed out
     // or that need more pages than the book has
     function renderCategoryOptions() {
-      const counts = categoryCounts(allBooks.filter((b) => b.reader === currentUser));
+      const counts = categoryCounts(allBooks.filter((b) => b.reader === currentUser && b._id !== editingId));
       const pages = Number($('bookPages').value) || 0;
       const selected = $('bookCategory').value;
 
@@ -718,7 +752,7 @@
       $('readerName').textContent = username;
       $('readerStats').textContent =
         `Rank ${rank}, ${round(reader.points)} points, ${books.length} books, ${reader.pagesCount.toLocaleString()} pages`;
-      $('readerBooks').innerHTML = books.length ? books.map(bookRow).join('') : '<li class="empty">No books yet.</li>';
+      $('readerBooks').innerHTML = books.length ? books.map((book) => bookRow(book)).join('') : '<li class="empty">No books yet.</li>';
       $('readerDialog').showModal();
     }
 
@@ -831,7 +865,7 @@
         renderStats(myBooks);
         renderMyBooks(myBooks);
         renderCategories(myBooks);
-        renderChallenges(season.challenges);
+        renderChallenges(season.challenges, season.month);
       } catch (error) {
         console.error('Failed to load dashboard:', error);
         $('shelf').innerHTML = '<p class="empty">Standings didn’t load. Refresh the page to try again.</p>';
@@ -847,11 +881,59 @@
       if (spine) openReader(spine.dataset.reader);
     });
 
-    $('openLogBtn').addEventListener('click', () => {
+    // Opens the book form, empty for a new book or filled in for editing
+    function openBookForm(book = null) {
+      editingId = book ? book._id : null;
+      $('logForm').reset();
       $('logMessage').textContent = '';
+      $('logTitle').textContent = book ? 'Edit book' : 'Log a book';
+      $('logSubmit').textContent = book ? 'Save changes' : 'Log book';
+      $('deleteBookBtn').hidden = !book;
+      $('deleteBookBtn').textContent = 'Delete';
+      delete $('deleteBookBtn').dataset.confirm;
+
+      if (book) {
+        $('bookTitle').value = book.title;
+        $('bookAuthor').value = book.author;
+        $('bookPages').value = book.pages;
+        $('bookAudiobook').checked = book.isAudiobook;
+        $('bookGraphic').checked = book.isGraphicNovel;
+      }
+
       closeSuggestions();
       renderCategoryOptions();
+      if (book) $('bookCategory').value = book.category || '';
       $('logDialog').showModal();
+    }
+
+    $('openLogBtn').addEventListener('click', () => openBookForm());
+
+    $('myBooks').addEventListener('click', (e) => {
+      const link = e.target.closest('[data-edit]');
+      if (link) openBookForm(allBooks.find((b) => b._id === link.dataset.edit));
+    });
+
+    // Deleting takes two clicks, so a slip can't remove a book
+    $('deleteBookBtn').addEventListener('click', async () => {
+      const btn = $('deleteBookBtn');
+      if (btn.dataset.confirm !== 'yes') {
+        btn.dataset.confirm = 'yes';
+        btn.textContent = 'Delete for good?';
+        return;
+      }
+
+      btn.disabled = true;
+      try {
+        const result = await callAPI('deleteBook', { bookId: editingId });
+        if (result.error) throw new Error(result.error);
+        $('logDialog').close();
+        await refreshDashboard();
+      } catch (error) {
+        $('logMessage').className = 'message error';
+        $('logMessage').textContent = 'The book wasn’t deleted. Try again.';
+      } finally {
+        btn.disabled = false;
+      }
     });
 
     $('bookPages').addEventListener('input', renderCategoryOptions);
@@ -875,7 +957,9 @@
 
       $('logSubmit').disabled = true;
       try {
-        const result = await callAPI('addBook', book);
+        const result = editingId
+          ? await callAPI('editBook', { bookId: editingId, ...book })
+          : await callAPI('addBook', book);
         if (result.error) {
           message.className = 'message error';
           message.textContent = result.error;
@@ -886,9 +970,35 @@
         await refreshDashboard();
       } catch (error) {
         message.className = 'message error';
-        message.textContent = 'The book wasn’t logged. Check your connection and try again.';
+        message.textContent = 'The book wasn’t saved. Check your connection and try again.';
       } finally {
         $('logSubmit').disabled = false;
+      }
+    });
+
+    $('accountBtn').addEventListener('click', () => {
+      $('accountForm').reset();
+      $('accountMessage').textContent = '';
+      $('accountDialog').showModal();
+    });
+
+    $('accountForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = $('accountDeleteBtn');
+      btn.disabled = true;
+      try {
+        const result = await callAPI('deleteAccount', { password: $('accountPassword').value });
+        if (result.error) {
+          $('accountMessage').className = 'message error';
+          $('accountMessage').textContent = result.error;
+          return;
+        }
+        goToLogin(); // the account is gone, so the session is too
+      } catch (error) {
+        $('accountMessage').className = 'message error';
+        $('accountMessage').textContent = 'Your account wasn’t deleted. Try again.';
+      } finally {
+        btn.disabled = false;
       }
     });
 
