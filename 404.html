@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bookball - Page not found</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
+  <style>
+    :root { --blue: #2C308C; --blue-light: #4A4FB5; --platinum: #E3E5EC; --white: #FFFFFF; --ink: #05030B; --muted: #5C5E70; }
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+    :focus-visible { outline: 3px solid var(--blue-light); outline-offset: 2px; }
+    body { font-family: 'Archivo', 'Helvetica Neue', Arial, sans-serif; background: var(--platinum); color: var(--ink);
+           line-height: 1.5; min-height: 100vh; display: grid; place-items: center; padding: 1.5rem; overflow-x: hidden; }
+    /* Large blue circle bleeding off the bottom-left corner, like the login page */
+    body::before { content: ''; position: fixed; width: 70vmax; height: 70vmax; left: -35vmax; bottom: -35vmax;
+                   border-radius: 50%; background: var(--blue); z-index: -1; }
+    .card { width: min(560px, 100%); background: var(--white); border-radius: 24px; padding: 3rem;
+            box-shadow: 0 30px 60px rgba(5, 3, 11, 0.12); }
+    .shapes { display: grid; grid-template-columns: repeat(2, 40px); gap: 6px; margin-bottom: 2rem; }
+    .shape { width: 40px; height: 40px; }
+    .quarter { background: var(--blue); border-radius: 40px 0 0 0; }
+    .square { border: 6px solid var(--ink); }
+    .circle { background: var(--platinum); border-radius: 50%; }
+    .half { background: var(--blue-light); border-radius: 40px 40px 0 0; }
+    .code { font-size: 5rem; font-weight: 800; font-stretch: 125%; line-height: 1; color: var(--blue); }
+    h1 { font-size: 1.75rem; font-weight: 800; font-stretch: 115%; line-height: 1.1; margin: 0.75rem 0 0.5rem; }
+    p { color: var(--muted); margin-bottom: 2rem; }
+    .btn { display: inline-block; padding: 0.875rem 1.5rem; border-radius: 999px; background: var(--blue);
+           color: var(--white); font-weight: 700; text-decoration: none; }
+    @media (max-width: 560px) { .card { padding: 2rem 1.5rem; } }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="shapes" aria-hidden="true">
+      <div class="shape quarter"></div><div class="shape square"></div>
+      <div class="shape circle"></div><div class="shape half"></div>
+    </div>
+    <div class="code" aria-hidden="true">404</div>
+    <h1>This page isn’t on the shelf</h1>
+    <p>The link may be old or mistyped.</p>
+    <a class="btn" href="/dashboard.html">Go to the dashboard</a>
+  </main>
+</body>
+</html>
