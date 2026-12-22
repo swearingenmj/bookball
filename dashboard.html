@@ -5,6 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Bookball</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap"
@@ -27,7 +28,7 @@
       --radius: 20px;
     }
 
-        .beta-banner {
+    .beta-banner {
       background: var(--ink);
       color: var(--white);
       text-align: center;
@@ -402,7 +403,7 @@
       color: var(--white);
     }
 
-        .field textarea {
+    .field textarea {
       padding: 0.75rem 0.875rem;
       border: 2px solid var(--platinum);
       border-radius: 10px;
@@ -423,15 +424,50 @@
       margin-top: 0.5rem;
     }
 
-    /* Long descriptions are cut to 4 lines in the tile; "See all" shows the whole thing */
-    .challenge-tile .challenge-description {
-      display: -webkit-box;
-      -webkit-line-clamp: 4;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
+    .challenge-description summary {
+      cursor: pointer;
+      font-weight: 600;
     }
 
-    #deleteBookBtn {
+    /* ---------- Covers and challenges ---------- */
+    .cover {
+      flex: none;
+      width: 40px;
+      height: 60px;
+      object-fit: cover;
+      border-radius: 3px;
+      background: var(--platinum);
+    }
+
+    .book-with-cover {
+      display: flex;
+      gap: 0.875rem;
+      align-items: flex-start;
+    }
+
+    .challenge + .challenge {
+      margin-top: 1.5rem;
+      padding-top: 1.5rem;
+      border-top: 1px solid var(--platinum);
+    }
+
+    .challenge-actions {
+      display: flex;
+      gap: 1.25rem;
+      margin: 0.75rem 0 0.25rem;
+      font-size: 0.875rem;
+    }
+
+    .section-head {
+      font-size: 1.125rem;
+      font-weight: 700;
+      margin: 2rem 0 0.5rem;
+      padding-top: 1.5rem;
+      border-top: 1px solid var(--platinum);
+    }
+
+    #deleteBookBtn,
+    #deleteChallengeBtn {
       margin-left: auto;
     }
 
@@ -716,7 +752,7 @@
 </head>
 
 <body>
-    <div class="beta-banner" id="betaBanner" role="note" hidden>
+  <div class="beta-banner" id="betaBanner" role="note" hidden>
     <strong>Beta</strong>
     Bookball officially starts January 1. Until then, try anything you like. Books, challenges and challenge entries added before then won’t carry over, but your account will.
   </div>
@@ -756,6 +792,7 @@
         <div><strong id="pagesCount">0</strong><span>pages</span></div>
         <div><strong id="audioCount">0</strong><span>audiobooks</span></div>
         <div><strong id="graphicCount">0</strong><span>graphic novels</span></div>
+        <div><strong id="challengeCount">0</strong><span>challenges</span></div>
       </div>
       <div class="rank-numeral" id="rankNumeral" aria-hidden="true"></div>
     </section>
@@ -771,7 +808,7 @@
       <button class="btn btn-light" id="openLogBtn">Log a book</button>
     </section>
 
-        <!-- Monthly challenge -->
+    <!-- Monthly challenge -->
     <section class="tile challenge-tile">
       <div class="tile-head">
         <h2 id="challengeHeading">Monthly challenge</h2>
@@ -811,7 +848,7 @@
             aria-expanded="false" aria-controls="suggestions">
           <ul class="suggestions" id="suggestions" role="listbox" hidden></ul>
         </div>
-        <p class="hint">Start typing, then pick your book to fill in the author and pages.</p>
+        <p class="hint">Start typing, then pick your book to fill in the author, pages and cover.</p>
       </div>
       <div class="field-row">
         <div class="field">
@@ -839,14 +876,14 @@
     </form>
   </dialog>
 
-    <!-- New or edited challenge -->
+  <!-- New or edited challenge -->
   <dialog id="challengeDialog" aria-labelledby="challengeTitle">
     <div class="dialog-head">
       <h2 id="challengeTitle">New challenge</h2>
       <button class="close" data-close aria-label="Close">×</button>
     </div>
     <div class="message" id="challengeMessage" role="status"></div>
-        <form id="challengeForm">
+    <form id="challengeForm">
       <div class="field">
         <label for="challengeBook">Book</label>
         <div class="lookup-box">
@@ -890,20 +927,56 @@
       <div class="actions">
         <button type="submit" class="btn btn-blue" id="challengeSubmit">Post challenge</button>
         <button type="button" class="btn btn-plain" data-close>Cancel</button>
+        <button type="button" class="btn btn-danger" id="deleteChallengeBtn" hidden>Delete</button>
       </div>
     </form>
   </dialog>
 
-  <!-- Account: deleting your account -->
+  <!-- Account: details, email setting and deleting the account -->
   <dialog id="accountDialog" aria-labelledby="accountTitle">
     <div class="dialog-head">
-      <h2 id="accountTitle">Delete your account</h2>
+      <h2 id="accountTitle">Account</h2>
       <button class="close" data-close aria-label="Close">×</button>
     </div>
+    <div class="message" id="accountMessage" role="status"></div>
+    <form id="detailsForm">
+      <div class="field">
+        <label for="accountName">Name</label>
+        <input type="text" id="accountName" autocomplete="nickname" maxlength="30" required>
+        <p class="hint">What everyone sees in the standings.</p>
+      </div>
+      <div class="field">
+        <label for="accountEmail">Email</label>
+        <input type="email" id="accountEmail" autocomplete="email" required>
+      </div>
+      <div class="field">
+        <label for="accountNewPassword">New password</label>
+        <input type="password" id="accountNewPassword" autocomplete="new-password" minlength="8">
+        <p class="hint">Leave blank to keep your current password.</p>
+      </div>
+      <div class="field">
+        <label for="accountConfirmPassword">Confirm new password</label>
+        <input type="password" id="accountConfirmPassword" autocomplete="new-password">
+      </div>
+      <div class="field">
+        <label for="accountCurrentPassword">Current password</label>
+        <input type="password" id="accountCurrentPassword" autocomplete="current-password">
+        <p class="hint">Needed only to change your email or password.</p>
+      </div>
+      <div class="checks">
+        <label><input type="checkbox" id="accountEmailChallenges"> Email me when someone posts a challenge</label>
+      </div>
+      <div class="actions">
+        <button type="submit" class="btn btn-blue" id="detailsSaveBtn">Save changes</button>
+        <button type="button" class="btn btn-plain" data-close>Close</button>
+      </div>
+    </form>
+
+    <h3 class="section-head">Delete your account</h3>
     <p class="item-sub" style="margin-bottom: 1.25rem">
       This permanently removes your account, your books and your challenge entries. It can’t be undone.
     </p>
-    <div class="message" id="accountMessage" role="status"></div>
+    <div class="message" id="deleteMessage" role="status"></div>
     <form id="accountForm">
       <div class="field">
         <label for="accountPassword">Enter your password to confirm</label>
@@ -911,7 +984,6 @@
       </div>
       <div class="actions">
         <button type="submit" class="btn btn-danger" id="accountDeleteBtn">Delete my account</button>
-        <button type="button" class="btn btn-plain" data-close>Cancel</button>
       </div>
     </form>
   </dialog>
@@ -931,21 +1003,27 @@
   <script>
     // ---------- Settings ----------
     const API_URL = '/.netlify/functions/api';
+    const REFRESH_MINUTES = 5; // coming back to the tab refreshes at most this often
 
     // ---------- State ----------
     let currentUser = null;
     let sessionToken = null;
     let leaderboard = [];
     let allBooks = [];
-    let categories = []; // this season's categories, sent by the API
-    let editingId = null; // the book being edited, or null when logging a new one
+    let categories = [];            // this season's categories, sent by the API
+    let editingId = null;           // the book being edited, or null when logging a new one
     let myChallenges = [];          // challenges the logged-in member posted
     let editingChallengeId = null;  // the challenge being edited, or null for a new one
     let currentMonth = 1;
+    let me = {};                    // the logged-in member's email and email setting
+    let chosenCover = null;         // cover link for the book form
+    let challengeCover = null;      // cover link for the challenge form
+    let lastRefresh = 0;
 
     // ---------- Helpers ----------
     const $ = (id) => document.getElementById(id);
     const round = (n) => Math.round((n || 0) * 100) / 100;
+    const monthName = (n) => new Date(2000, n - 1).toLocaleString('en-US', { month: 'long' });
 
     // Makes text safe to put in the page, so a book title can't inject code
     function escapeHtml(value) {
@@ -954,14 +1032,23 @@
         .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     }
 
+    function coverImg(url) {
+      return url
+        ? `<img class="cover" src="${escapeHtml(url)}" alt="" loading="lazy">`
+        : '<span class="cover" aria-hidden="true"></span>';
+    }
+
     function bookRow(book, editable = false) {
       const tags = [book.isAudiobook && 'Audiobook', book.isGraphicNovel && 'Graphic novel', book.category]
         .filter(Boolean).map(escapeHtml).join(', ');
       return `
         <li>
-          <div>
-            <div class="item-title">${escapeHtml(book.title)}</div>
-            <div class="item-sub">${escapeHtml(book.author)}, ${escapeHtml(book.pages)} pages${tags ? '<br>' + tags : ''}</div>
+          <div class="book-with-cover">
+            ${coverImg(book.coverUrl)}
+            <div>
+              <div class="item-title">${escapeHtml(book.title)}</div>
+              <div class="item-sub">${escapeHtml(book.author)}, ${escapeHtml(book.pages)} pages${tags ? '<br>' + tags : ''}</div>
+            </div>
           </div>
           <div class="item-end">
             <div class="item-points">${round(book.points)}</div>
@@ -1071,6 +1158,7 @@
       $('pagesCount').textContent = myBooks.reduce((sum, b) => sum + b.pages, 0).toLocaleString();
       $('audioCount').textContent = myBooks.filter((b) => b.isAudiobook).length;
       $('graphicCount').textContent = myBooks.filter((b) => b.isGraphicNovel).length;
+      $('challengeCount').textContent = leaderboard[rank - 1]?.challengesCompleted || 0;
       $('rankNumeral').textContent = rank ? String(rank).padStart(2, '0') : '';
     }
 
@@ -1102,29 +1190,43 @@
     }
 
     function renderChallenges(challenges, monthNumber) {
-      const month = new Date(2000, monthNumber - 1).toLocaleString('en-US', { month: 'long' });
-      $('challengeHeading').textContent = `${month} challenge`;
+      $('challengeHeading').textContent = `${monthName(monthNumber)} challenge`;
 
       if (!Array.isArray(challenges) || !challenges.length) {
         $('challenges').innerHTML = '<p class="empty">No challenge posted this month yet.</p>';
         return;
       }
 
-      const statusText = { accepted: 'Reading', completed: 'Finished', failed: 'Didn’t finish' };
-      $('challenges').innerHTML = challenges.map((c) => `
-        <p class="item-title">${escapeHtml(c.book)}</p>
-        <p class="item-sub">${c.author ? 'by ' + escapeHtml(c.author) + '. ' : ''}${c.theme ? escapeHtml(c.theme) + '.' : ''}</p>
-        <p class="item-sub">Challenged by ${escapeHtml(c.challenger)}${c.deadline ? ', due ' + escapeHtml(c.deadline) : ''}</p>
-        <ul class="list">
-          ${(c.participants || []).map((p) => `
-            <li>
-              <span>${escapeHtml(p.reader)}</span>
-              <span class="item-sub">${escapeHtml(statusText[p.status] || p.status)}</span>
-            </li>`).join('')}
-        </ul>`).join('');
-    }
+      const statusText = { accepted: 'Reading', completed: 'Finished' };
+      $('challenges').innerHTML = challenges.map((c) => {
+        const people = (c.participants || []).filter((p) => statusText[p.status]);
+        const mine = people.find((p) => p.reader === currentUser);
+        const id = escapeHtml(c._id);
+        const button = (status, text) =>
+          `<button class="link-button" data-entry="${status}" data-id="${id}">${text}</button>`;
+        const actions = !mine ? button('accepted', 'Join')
+          : mine.status === 'completed' ? button('accepted', 'Undo finished')
+          : button('completed', 'I finished it') + button('none', 'Leave');
+        const details = [c.author && `by ${c.author}`, c.pages && `${c.pages} pages`, c.theme]
+          .filter(Boolean).map(escapeHtml).join('. ');
 
-        const monthName = (n) => new Date(2000, n - 1).toLocaleString('en-US', { month: 'long' });
+        return `
+          <div class="challenge">
+            <div class="book-with-cover">
+              ${coverImg(c.coverUrl)}
+              <div>
+                <p class="item-title">${escapeHtml(c.book)}</p>
+                ${details ? `<p class="item-sub">${details}</p>` : ''}
+                <p class="item-sub">Challenged by ${escapeHtml(c.challenger)}${c.deadline ? ', due ' + escapeHtml(c.deadline) : ''}</p>
+              </div>
+            </div>
+            ${c.description ? `<details class="challenge-description"><summary>About the book</summary>${escapeHtml(c.description)}</details>` : ''}
+            <div class="challenge-actions">${actions}</div>
+            ${people.length ? `<ul class="list">${people.map((p) => `
+              <li><span>${escapeHtml(p.reader)}</span><span class="item-sub">${statusText[p.status]}</span></li>`).join('')}</ul>` : ''}
+          </div>`;
+      }).join('');
+    }
 
     function renderMyChallenges() {
       $('myChallenges').innerHTML = myChallenges.length ? `
@@ -1144,10 +1246,14 @@
     // Opens the challenge form, empty for a new challenge or filled in for editing
     function openChallengeForm(challenge = null) {
       editingChallengeId = challenge ? challenge._id : null;
+      challengeCover = challenge ? challenge.coverUrl || null : null;
       $('challengeForm').reset();
       $('challengeMessage').textContent = '';
       $('challengeTitle').textContent = challenge ? 'Edit challenge' : 'New challenge';
       $('challengeSubmit').textContent = challenge ? 'Save changes' : 'Post challenge';
+      $('deleteChallengeBtn').hidden = !challenge;
+      $('deleteChallengeBtn').textContent = 'Delete';
+      delete $('deleteChallengeBtn').dataset.confirm;
 
       $('challengeMonth').innerHTML = Array.from({ length: 12 }, (_, i) =>
         `<option value="${i + 1}">${monthName(i + 1)}</option>`).join('');
@@ -1156,10 +1262,13 @@
       if (challenge) {
         $('challengeBook').value = challenge.book || '';
         $('challengeAuthor').value = challenge.author || '';
+        $('challengePages').value = challenge.pages || '';
         $('challengeTheme').value = challenge.theme || '';
         $('challengeDeadline').value = challenge.deadline || '';
+        $('challengeDescription').value = challenge.description || '';
       }
 
+      challengeLookup.close();
       $('challengeDialog').showModal();
     }
 
@@ -1190,12 +1299,12 @@
 
       $('readerName').textContent = username;
       $('readerStats').textContent =
-        `Rank ${rank}, ${round(reader.points)} points, ${books.length} books, ${reader.pagesCount.toLocaleString()} pages`;
+        `Rank ${rank}, ${round(reader.points)} points, ${books.length} books, ${reader.pagesCount.toLocaleString()} pages, ${reader.challengesCompleted} challenges`;
       $('readerBooks').innerHTML = books.length ? books.map((book) => bookRow(book)).join('') : '<li class="empty">No books yet.</li>';
       $('readerDialog').showModal();
     }
 
-        // ---------- Book lookup ----------
+    // ---------- Book lookup ----------
     // Searches Google Books (with Open Library as backup) through netlify/functions/book-search.mjs.
     // The book form and the challenge form both use it.
     const SEARCH_URL = '/.netlify/functions/book-search';
@@ -1296,10 +1405,12 @@
       return { close };
     }
 
+    // Fills in the form from the chosen book. Everything stays editable.
     const bookLookup = attachBookLookup($('bookTitle'), $('suggestions'), (book) => {
       $('bookTitle').value = book.title;
       $('bookAuthor').value = (book.authors || []).join(', ');
       if (book.pages) $('bookPages').value = book.pages;
+      chosenCover = book.coverUrl || null;
       renderCategoryOptions();
       $('bookPages').focus();
     });
@@ -1309,58 +1420,17 @@
       $('challengeAuthor').value = (book.authors || []).join(', ');
       $('challengePages').value = book.pages || '';
       $('challengeDescription').value = shortDescription(book.description);
+      challengeCover = book.coverUrl || null;
       $('challengeTheme').focus();
     });
 
-    // Fills in the form from the chosen book. Everything stays editable.
-    function chooseSuggestion(index) {
-      const book = suggestions[index];
-      $('bookTitle').value = book.title;
-      $('bookAuthor').value = (book.authors || []).join(', ');
-      if (book.pages) $('bookPages').value = book.pages;
-      bookLookup.close();
-      renderCategoryOptions();
-      $('bookPages').focus();
-    }
-
-    // Waits until typing pauses before searching
-    $('bookTitle').addEventListener('input', () => {
-      clearTimeout(searchTimer);
-      const query = $('bookTitle').value.trim();
-      if (query.length < 3) {
-        latestSearch++;
-        return bookLookup.close();
-      }
-      searchTimer = setTimeout(() => searchBooks(query), 300);
-    });
-
-    $('bookTitle').addEventListener('keydown', (e) => {
-      if ($('suggestions').hidden) return;
-      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-        e.preventDefault();
-        const step = e.key === 'ArrowDown' ? 1 : -1;
-        activeIndex = (activeIndex + step + suggestions.length) % suggestions.length;
-        showSuggestions();
-      } else if (e.key === 'Enter' && activeIndex >= 0) {
-        e.preventDefault();
-        chooseSuggestion(activeIndex);
-      } else if (e.key === 'Escape') {
-        e.preventDefault(); // close the list, not the whole dialog
-        bookLookup.close();
-      }
-    });
-
-    // mousedown fires before the title field loses focus, so the click lands
-    $('suggestions').addEventListener('mousedown', (e) => {
-      e.preventDefault();
-      const option = e.target.closest('li');
-      if (option) chooseSuggestion(Number(option.dataset.index));
-    });
-
-    $('bookTitle').addEventListener('blur', closeSuggestions);
+    // Typing a different title drops the cover from the earlier pick
+    $('bookTitle').addEventListener('input', () => { chosenCover = null; });
+    $('challengeBook').addEventListener('input', () => { challengeCover = null; });
 
     // ---------- Loading ----------
     async function refreshDashboard() {
+      lastRefresh = Date.now();
       try {
         const season = await callAPI('getSeason');
         if (season.error) throw new Error(season.error);
@@ -1368,6 +1438,9 @@
         leaderboard = season.leaderboard;
         allBooks = season.books;
         categories = season.categories;
+        currentMonth = season.month;
+        myChallenges = season.myChallenges || [];
+        me = season.me || {};
         showSeasonYear(season.season);
         const myBooks = allBooks.filter((b) => b.reader === currentUser);
 
@@ -1375,8 +1448,6 @@
         renderStats(myBooks);
         renderMyBooks(myBooks);
         renderCategories(myBooks);
-        currentMonth = season.month;
-        myChallenges = season.myChallenges || [];
         renderChallenges(season.challenges, season.month);
         renderMyChallenges();
       } catch (error) {
@@ -1394,6 +1465,7 @@
     // Opens the book form, empty for a new book or filled in for editing
     function openBookForm(book = null) {
       editingId = book ? book._id : null;
+      chosenCover = book ? book.coverUrl || null : null;
       $('logForm').reset();
       $('logMessage').textContent = '';
       $('logTitle').textContent = book ? 'Edit book' : 'Log a book';
@@ -1463,6 +1535,7 @@
         category: $('bookCategory').value || null,
         isAudiobook: $('bookAudiobook').checked,
         isGraphicNovel: $('bookGraphic').checked,
+        coverUrl: chosenCover,
       };
 
       $('logSubmit').disabled = true;
@@ -1486,7 +1559,7 @@
       }
     });
 
-        $('newChallengeBtn').addEventListener('click', () => openChallengeForm());
+    $('newChallengeBtn').addEventListener('click', () => openChallengeForm());
 
     $('myChallenges').addEventListener('click', (e) => {
       const link = e.target.closest('[data-edit-challenge]');
@@ -1501,8 +1574,11 @@
         month: Number($('challengeMonth').value),
         book: $('challengeBook').value.trim(),
         author: $('challengeAuthor').value.trim(),
+        pages: $('challengePages').value,
         theme: $('challengeTheme').value.trim(),
         deadline: $('challengeDeadline').value.trim(),
+        description: $('challengeDescription').value.trim(),
+        coverUrl: challengeCover,
       };
 
       $('challengeSubmit').disabled = true;
@@ -1525,10 +1601,90 @@
       }
     });
 
-    $('accountBtn').addEventListener('click', () => {
+    // Join, finish or leave a challenge
+    $('challenges').addEventListener('click', async (e) => {
+      const btn = e.target.closest('[data-entry]');
+      if (!btn) return;
+      btn.disabled = true;
+      try {
+        const result = await callAPI('challengeEntry', { challengeId: btn.dataset.id, status: btn.dataset.entry });
+        if (result.error) throw new Error(result.error);
+        await refreshDashboard();
+      } catch (error) {
+        btn.disabled = false;
+        btn.textContent = 'Didn’t save. Try again';
+      }
+    });
+
+    // Deleting takes two clicks, like books. Points from finishing it go away too.
+    $('deleteChallengeBtn').addEventListener('click', async () => {
+      const btn = $('deleteChallengeBtn');
+      if (btn.dataset.confirm !== 'yes') {
+        btn.dataset.confirm = 'yes';
+        btn.textContent = 'Delete for good?';
+        return;
+      }
+
+      btn.disabled = true;
+      try {
+        const result = await callAPI('deleteChallenge', { challengeId: editingChallengeId });
+        if (result.error) throw new Error(result.error);
+        $('challengeDialog').close();
+        await refreshDashboard();
+      } catch (error) {
+        $('challengeMessage').className = 'message error';
+        $('challengeMessage').textContent = 'The challenge wasn’t deleted. Try again.';
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    // ---------- Account ----------
+    function openAccount() {
+      $('detailsForm').reset();
       $('accountForm').reset();
       $('accountMessage').textContent = '';
+      $('deleteMessage').textContent = '';
+      $('accountName').value = currentUser;
+      $('accountEmail').value = me.email || '';
+      $('accountEmailChallenges').checked = me.emailChallenges !== false;
       $('accountDialog').showModal();
+    }
+
+    $('accountBtn').addEventListener('click', openAccount);
+
+    $('detailsForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const message = $('accountMessage');
+      const show = (text, type) => { message.className = `message ${type}`; message.textContent = text; };
+
+      if ($('accountNewPassword').value !== $('accountConfirmPassword').value) {
+        return show('The new passwords don’t match. Type them again.', 'error');
+      }
+
+      const btn = $('detailsSaveBtn');
+      btn.disabled = true;
+      try {
+        const result = await callAPI('updateAccount', {
+          name: $('accountName').value.trim(),
+          email: $('accountEmail').value.trim(),
+          newPassword: $('accountNewPassword').value,
+          currentPassword: $('accountCurrentPassword').value,
+          emailChallenges: $('accountEmailChallenges').checked,
+        });
+        if (result.error) return show(result.error, 'error');
+
+        currentUser = result.username;
+        localStorage.setItem('session', JSON.stringify({ username: currentUser, token: sessionToken }));
+        $('userInfo').textContent = currentUser;
+        ['accountNewPassword', 'accountConfirmPassword', 'accountCurrentPassword'].forEach((id) => { $(id).value = ''; });
+        show('Saved.', 'success');
+        await refreshDashboard();
+      } catch (error) {
+        show('Your changes weren’t saved. Check your connection and try again.', 'error');
+      } finally {
+        btn.disabled = false;
+      }
     });
 
     $('accountForm').addEventListener('submit', async (e) => {
@@ -1538,14 +1694,14 @@
       try {
         const result = await callAPI('deleteAccount', { password: $('accountPassword').value });
         if (result.error) {
-          $('accountMessage').className = 'message error';
-          $('accountMessage').textContent = result.error;
+          $('deleteMessage').className = 'message error';
+          $('deleteMessage').textContent = result.error;
           return;
         }
         goToLogin(); // the account is gone, so the session is too
       } catch (error) {
-        $('accountMessage').className = 'message error';
-        $('accountMessage').textContent = 'Your account wasn’t deleted. Try again.';
+        $('deleteMessage').className = 'message error';
+        $('deleteMessage').textContent = 'Your account wasn’t deleted. Try again.';
       } finally {
         btn.disabled = false;
       }
@@ -1558,12 +1714,22 @@
 
     // ---------- Start ----------
     if (loadSession()) {
-          // Shows the beta notice until the season officially starts
-    if (new Date() < new Date(2027, 0, 1)) $('betaBanner').hidden = false;
+      // Shows the beta notice until midnight Jan 1, Eastern
+      if (Date.now() < Date.UTC(2027, 0, 1, 5)) $('betaBanner').hidden = false;
       $('userInfo').textContent = currentUser;
-      refreshDashboard();
+
+      refreshDashboard().then(() => {
+        // The challenge email links to dashboard.html#account
+        if (location.hash === '#account') {
+          history.replaceState(null, '', 'dashboard.html');
+          openAccount();
+        }
+      });
+
       document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible') refreshDashboard();
+        if (document.visibilityState === 'visible' && Date.now() - lastRefresh > REFRESH_MINUTES * 60 * 1000) {
+          refreshDashboard();
+        }
       });
     }
   </script>

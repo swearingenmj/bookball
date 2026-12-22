@@ -11,6 +11,17 @@ const RESET_TOKEN_MINUTES = 60;
 const SESSION_DAYS = 30;
 const SITE_URL = process.env.URL || 'http://localhost:8888';
 
+const TIME_ZONE = 'America/New_York';
+const SEEN_UPDATE_HOURS = 12; // how often a member's last visit is saved
+// Tries allowed before a short lockout
+const LIMITS = {
+  login: { max: 5, minutes: 15 },   // wrong passwords per email
+  reset: { max: 3, minutes: 60 },   // reset emails per address
+  signup: { max: 10, minutes: 60 }, // invite-code guesses per connection
+};
+// Only cover links from the book lookup are saved
+const COVER_HOSTS = ['books.google.com', 'covers.openlibrary.org'];
+
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // Names show on the leaderboard, so keep them to plain characters
 const NAME_PATTERN = /^[A-Za-z0-9 .'-]{2,30}$/;
@@ -20,13 +31,13 @@ const PUBLIC_ACTIONS = ['login', 'signup', 'requestPasswordReset', 'resetPasswor
 
 // ---------- Season rules ----------
 // SEASON is the only place the year is set. Every page, category name and date filter reads it.
-// Only books logged during SEASON count toward the standings.
+// Only books logged during SEASON (Eastern time) count toward the standings.
 const SEASON = 2026;
 
 const BOOK_POINTS = 0.25;      // every book
 const PAGE_POINTS = 0.005;     // per page
 const MIN_PAGES = 50;          // shorter books can't be logged
-const CHALLENGE_POINTS = { completed: 1, failed: -1 };
+const CHALLENGE_POINTS = 1;    // per finished challenge; not finishing costs nothing
 
 // points: earned for each book in the category, up to max books.
 // minPages: the category only applies to books at least this long.
@@ -83,9 +94,40 @@ function safeEqual(a, b) {
 
 const round = (n) => Math.round(n * 100) / 100;
 
-// Books logged during the season. addedAt is an ISO date string, so string comparison works.
+// This month and year in Eastern time
+function easternToday() {
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone: TIME_ZONE, year: 'numeric', month: 'numeric' })
+    .formatToParts(new Date());
+  const get = (type) => Number(parts.find((p) => p.type === type).value);
+  return { year: get('year'), month: get('month') };
+}
+
+// Books logged during the season, midnight to midnight Eastern.
+// Jan 1 is always on standard time, when midnight Eastern is 05:00 UTC.
+// addedAt is an ISO date string, so string comparison works.
 function seasonBooksQuery(extra = {}) {
-  return { ...extra, addedAt: { $gte: `${SEASON}-01-01`, $lt: `${SEASON + 1}-01-01` } };
+  return { ...extra, addedAt: { $gte: `${SEASON}-01-01T05:00:00.000Z`, $lt: `${SEASON + 1}-01-01T05:00:00.000Z` } };
+}
+
+// Returns a safe https cover link, or null
+function cleanCover(url) {
+  try {
+    const link = new URL(String(url || '').replace(/^http:/, 'https:'));
+    return link.protocol === 'https:' && COVER_HOSTS.includes(link.hostname) ? link.href.slice(0, 500) : null;
+  } catch (error) {
+    return null;
+  }
+}
+
+// Counts recent tries. MongoDB deletes each one when it expires.
+async function isLimited(db, kind, key) {
+  const count = await db.collection('attempts').countDocuments({ kind, key, expiresAt: { $gt: new Date() } });
+  return count >= LIMITS[kind].max;
+}
+
+async function recordAttempt(db, kind, key) {
+  const expiresAt = new Date(Date.now() + LIMITS[kind].minutes * 60 * 1000);
+  await db.collection('attempts').insertOne({ kind, key, expiresAt });
 }
 
 // ---------- Database ----------
@@ -98,9 +140,10 @@ async function getDB() {
   await client.connect();
   const db = client.db('bookball');
 
-  // MongoDB deletes expired sessions and reset links on its own. Safe to run repeatedly.
+  // MongoDB deletes expired sessions, reset links and login tries on its own. Safe to run repeatedly.
   await db.collection('sessions').createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
   await db.collection('passwordResets').createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+  await db.collection('attempts').createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 
   cachedDb = db;
   return db;
@@ -113,6 +156,7 @@ async function createSession(db, username) {
   await db.collection('sessions').insertOne({
     tokenHash: hashToken(token),
     username,
+    seenAt: new Date(),
     expiresAt: new Date(Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000)
   });
   return token;
@@ -127,8 +171,15 @@ async function getSessionUser(db, token) {
   });
   if (!session) return null;
 
-  // Records each member's last visit. Only visible in the database, never on the site.
-  await db.collection('users').updateOne({ username: session.username }, { $set: { lastSeenAt: new Date() } });
+  // Saves the member's last visit at most every 12 hours, to keep database writes down.
+  // Only visible in the database, never on the site.
+  if (!session.seenAt || Date.now() - session.seenAt.getTime() > SEEN_UPDATE_HOURS * 60 * 60 * 1000) {
+    const now = new Date();
+    await Promise.all([
+      db.collection('sessions').updateOne({ _id: session._id }, { $set: { seenAt: now } }),
+      db.collection('users').updateOne({ username: session.username }, { $set: { lastSeenAt: now } }),
+    ]);
+  }
   return session.username;
 }
 
@@ -139,6 +190,7 @@ exports.handler = async (event) => {
   try {
     const { action, token, ...data } = JSON.parse(event.body || '{}');
     const db = await getDB();
+    const ip = event.headers['x-nf-client-connection-ip'] || 'unknown';
 
     // Every action except the public ones requires a valid login
     let username = null;
@@ -156,7 +208,7 @@ exports.handler = async (event) => {
         result = await handleLogin(db, data);
         break;
       case 'signup':
-        result = await handleSignup(db, data);
+        result = await handleSignup(db, data, ip);
         break;
       case 'requestPasswordReset':
         result = await handleRequestPasswordReset(db, data);
@@ -179,17 +231,26 @@ exports.handler = async (event) => {
       case 'editChallenge':
         result = await handleEditChallenge(db, username, data);
         break;
+      case 'deleteChallenge':
+        result = await handleDeleteChallenge(db, username, data);
+        break;
+      case 'challengeEntry':
+        result = await handleChallengeEntry(db, username, data);
+        break;
       case 'addBook':
         result = await handleAddBook(db, username, data);
         break;
       case 'editBook':
         result = await handleEditBook(db, username, data);
         break;
-      case 'deleteAccount':
-        result = await handleDeleteAccount(db, username, data);
-        break;
       case 'deleteBook':
         result = await handleDeleteBook(db, username, data);
+        break;
+      case 'updateAccount':
+        result = await handleUpdateAccount(db, username, token, data);
+        break;
+      case 'deleteAccount':
+        result = await handleDeleteAccount(db, username, data);
         break;
       default:
         return { statusCode: 400, headers, body: JSON.stringify({ error: 'Unknown action' }) };
@@ -213,9 +274,13 @@ async function handleLogin(db, { email, password }) {
   if (!email || !password) {
     return { error: 'Email and password required' };
   }
+  if (await isLimited(db, 'login', email)) {
+    return { error: 'Too many tries. Wait 15 minutes, or reset your password.' };
+  }
 
   const user = await db.collection('users').findOne({ email });
   if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
+    await recordAttempt(db, 'login', email);
     return { error: 'Invalid email or password' };
   }
 
@@ -226,11 +291,15 @@ async function handleLogin(db, { email, password }) {
   return { username: user.username, token };
 }
 
-async function handleSignup(db, { name, email, password, inviteCode }) {
+async function handleSignup(db, { name, email, password, inviteCode }, ip) {
   if (!SIGNUP_CODE) {
     return { error: 'Sign-up is closed right now' };
   }
+  if (await isLimited(db, 'signup', ip)) {
+    return { error: 'Too many tries. Wait an hour, then try again.' };
+  }
   if (!inviteCode || !safeEqual(inviteCode.trim(), SIGNUP_CODE)) {
+    await recordAttempt(db, 'signup', ip);
     return { error: 'That invite code isn\'t right. Ask the group for the current code.' };
   }
 
@@ -282,12 +351,94 @@ async function handleLogout(db, token) {
   return { success: true };
 }
 
+// Changes name, email, password and the challenge-email setting
+async function handleUpdateAccount(db, username, token, input) {
+  const users = db.collection('users');
+  const user = await users.findOne({ username });
+  if (!user) return { error: 'Account not found' };
+
+  const name = (input.name || '').trim();
+  const email = normalizeEmail(input.email);
+  const changes = {};
+
+  if (name && name !== username) {
+    if (!NAME_PATTERN.test(name)) {
+      return { error: 'Name must be 2-30 characters: letters, numbers, spaces, periods, apostrophes or hyphens' };
+    }
+    const taken = await users.findOne(
+      { username: name, _id: { $ne: user._id } },
+      { collation: { locale: 'en', strength: 2 } }
+    );
+    if (taken) return { error: 'That name is already taken. Try adding a last initial.' };
+    changes.username = name;
+  }
+
+  if (email && email !== user.email) {
+    if (!EMAIL_PATTERN.test(email)) return { error: 'Enter a valid email address' };
+    if (await users.findOne({ email })) return { error: 'An account with that email already exists' };
+    changes.email = email;
+  }
+
+  if (input.newPassword && input.newPassword.length < 8) {
+    return { error: 'Password must be at least 8 characters' };
+  }
+
+  // Changing the email or password needs the current password
+  if (changes.email || input.newPassword) {
+    if (await isLimited(db, 'login', user.email)) {
+      return { error: 'Too many wrong passwords. Wait 15 minutes, then try again.' };
+    }
+    if (!input.currentPassword || !(await bcrypt.compare(input.currentPassword, user.passwordHash))) {
+      await recordAttempt(db, 'login', user.email);
+      return { error: 'Enter your current password to change your email or password' };
+    }
+  }
+  if (input.newPassword) changes.passwordHash = await bcrypt.hash(input.newPassword, SALT_ROUNDS);
+
+  if (typeof input.emailChallenges === 'boolean' && input.emailChallenges !== (user.emailChallenges !== false)) {
+    changes.emailChallenges = input.emailChallenges;
+  }
+
+  const newName = changes.username || username;
+  if (!Object.keys(changes).length) return { success: true, username };
+
+  await users.updateOne({ _id: user._id }, { $set: changes });
+  if (changes.username) await renameMember(db, username, newName);
+  if (changes.email) await db.collection('passwordResets').deleteMany({ email: user.email });
+  if (changes.passwordHash) {
+    // Logs out every other device; this one stays logged in
+    await db.collection('sessions').deleteMany({ username: newName, tokenHash: { $ne: hashToken(token) } });
+  }
+  return { success: true, username: newName };
+}
+
+// A name is stored on books, challenges and sessions, so a rename updates them all
+async function renameMember(db, from, to) {
+  await Promise.all([
+    db.collection('books').updateMany({ reader: from }, { $set: { reader: to } }),
+    db.collection('challenges').updateMany({ challenger: from }, { $set: { challenger: to } }),
+    db.collection('challenges').updateMany(
+      { 'participants.reader': from },
+      { $set: { 'participants.$[p].reader': to } },
+      { arrayFilters: [{ 'p.reader': from }] }
+    ),
+    db.collection('sessions').updateMany({ username: from }, { $set: { username: to } }),
+    db.collection('loginLog').updateMany({ username: from }, { $set: { username: to } }),
+  ]);
+}
+
 async function handleRequestPasswordReset(db, { email }) {
   email = normalizeEmail(email);
   // Same reply whether or not the account exists, so the form can't be used to look up members
   const reply = { success: true };
 
   if (!EMAIL_PATTERN.test(email)) return reply;
+
+  // Counted whether or not the account exists, so the limit can't reveal who's a member
+  if (await isLimited(db, 'reset', email)) {
+    return { error: 'Several reset links were already sent to that address. Wait an hour, then try again.' };
+  }
+  await recordAttempt(db, 'reset', email);
 
   const user = await db.collection('users').findOne({ email });
   if (!user) return reply;
@@ -301,7 +452,7 @@ async function handleRequestPasswordReset(db, { email }) {
   });
 
   const link = `${SITE_URL}/reset-password.html?token=${token}`;
-    await sendEmail({
+  await sendEmail({
     to: email,
     subject: 'Reset your Bookball password',
     text: `Hi ${user.username},\n\nUse this link to set a new password. It expires in ${RESET_TOKEN_MINUTES} minutes:\n\n${link}\n\nIf you didn't ask for this, you can ignore this email.`
@@ -353,7 +504,7 @@ async function handleResetPassword(db, { token, newPassword }) {
 function scoreSeason(users, books, challenges) {
   const totals = {};
   for (const user of users) {
-    totals[user.username] = { username: user.username, points: 0, booksCount: 0, pagesCount: 0 };
+    totals[user.username] = { username: user.username, points: 0, booksCount: 0, pagesCount: 0, challengesCompleted: 0 };
   }
 
   // Oldest first, so a category's limit goes to the earliest books in it
@@ -380,9 +531,14 @@ function scoreSeason(users, books, challenges) {
     return { ...book, points };
   });
 
+  // Each finished challenge earns CHALLENGE_POINTS. Not finishing costs nothing.
   for (const challenge of challenges) {
     for (const p of challenge.participants || []) {
-      if (totals[p.reader]) totals[p.reader].points += CHALLENGE_POINTS[p.status] || 0;
+      const reader = totals[p.reader];
+      if (reader && p.status === 'completed') {
+        reader.points += CHALLENGE_POINTS;
+        reader.challengesCompleted += 1;
+      }
     }
   }
 
@@ -395,16 +551,17 @@ function scoreSeason(users, books, challenges) {
 
 // Everything the dashboard needs, in one request
 async function handleGetSeason(db, username) {
-  const [users, books, challenges] = await Promise.all([
+  const [users, books, challenges, me] = await Promise.all([
     db.collection('users').find({}, { projection: { _id: 0, username: 1 } }).toArray(),
     db.collection('books').find(seasonBooksQuery()).sort({ addedAt: 1 }).toArray(),
     db.collection('challenges').find({ year: SEASON }).toArray(),
+    db.collection('users').findOne({ username }, { projection: { _id: 0, email: 1, emailChallenges: 1 } }),
   ]);
 
   const { leaderboard, books: scoredBooks } = scoreSeason(users, books, challenges);
-  // Before the season starts, show January's challenge; after it ends, December's
-  const today = new Date();
-  const month = today.getFullYear() < SEASON ? 1 : today.getFullYear() > SEASON ? 12 : today.getMonth() + 1;
+  // Before the season starts, show January's challenge; after it ends, December's. Months follow Eastern time.
+  const today = easternToday();
+  const month = today.year < SEASON ? 1 : today.year > SEASON ? 12 : today.month;
 
   return {
     season: SEASON,
@@ -415,6 +572,8 @@ async function handleGetSeason(db, username) {
     challenges: challenges.filter((c) => c.month === month),
     // Challenges this member posted, for any month, so they can edit them
     myChallenges: challenges.filter((c) => c.challenger === username).sort((a, b) => a.month - b.month),
+    // Only the logged-in member's own settings, for the Account form
+    me: { email: me?.email || '', emailChallenges: me?.emailChallenges !== false },
   };
 }
 
@@ -460,6 +619,7 @@ async function validateBook(db, username, input, excludeId = null) {
       category,
       isAudiobook: input.isAudiobook === true,
       isGraphicNovel: input.isGraphicNovel === true,
+      coverUrl: cleanCover(input.coverUrl),
     }
   };
 }
@@ -541,7 +701,7 @@ function validateChallenge(input) {
     return { error: 'Description must be 600 characters or fewer' };
   }
 
-  return { challenge: { month, book, author, pages, theme, deadline, description } };
+  return { challenge: { month, book, author, pages, theme, deadline, description, coverUrl: cleanCover(input.coverUrl) } };
 }
 
 async function handleCreateChallenge(db, username, input) {
@@ -566,9 +726,10 @@ async function handleCreateChallenge(db, username, input) {
   return { success: true, challengeId: result.insertedId };
 }
 
-// Tells every member about a new challenge
+// Tells members about a new challenge, except those who turned challenge emails off
 async function emailNewChallenge(db, username, c) {
-  const members = await db.collection('users').find({}, { projection: { _id: 0, email: 1 } }).toArray();
+  const members = await db.collection('users')
+    .find({ emailChallenges: { $ne: false } }, { projection: { _id: 0, email: 1 } }).toArray();
   const emails = members.map((m) => m.email).filter(Boolean);
   if (!emails.length) return;
 
@@ -584,7 +745,7 @@ async function emailNewChallenge(db, username, c) {
     to: process.env.EMAIL_USER,
     bcc: emails, // everyone gets it, but nobody sees anyone else's address
     subject: `New Bookball challenge: ${c.book}`,
-    text: `${username} posted a challenge for ${month}: ${c.book}\n\n${details}${c.description ? `\n\n${c.description}` : ''}\n\nJoin it from the dashboard: ${SITE_URL}/dashboard.html`
+    text: `${username} posted a challenge for ${month}: ${c.book}\n\n${details}${c.description ? `\n\n${c.description}` : ''}\n\nJoin it from the dashboard: ${SITE_URL}/dashboard.html\n\n---\nDon’t want challenge emails? Turn them off under Account: ${SITE_URL}/dashboard.html#account`
   });
 }
 
@@ -605,6 +766,56 @@ async function handleEditChallenge(db, username, { challengeId, ...input }) {
     return { error: 'Challenge not found' };
   }
 
+  return { success: true };
+}
+
+async function handleDeleteChallenge(db, username, { challengeId }) {
+  if (!challengeId || !ObjectId.isValid(challengeId)) {
+    return { error: 'Challenge ID required' };
+  }
+
+  // Only deletes the challenge if the logged-in person posted it
+  const result = await db.collection('challenges').deleteOne(
+    { _id: new ObjectId(challengeId), challenger: username, year: SEASON }
+  );
+  if (result.deletedCount === 0) {
+    return { error: 'Challenge not found' };
+  }
+
+  return { success: true };
+}
+
+// Joins ('accepted'), finishes ('completed') or leaves ('none') a challenge
+async function handleChallengeEntry(db, username, { challengeId, status }) {
+  if (!challengeId || !ObjectId.isValid(challengeId)) {
+    return { error: 'Challenge ID required' };
+  }
+  if (!['accepted', 'completed', 'none'].includes(status)) {
+    return { error: 'Unknown status' };
+  }
+  const challenges = db.collection('challenges');
+  const id = new ObjectId(challengeId);
+  let result;
+
+  if (status === 'none') {
+    result = await challenges.updateOne({ _id: id, year: SEASON }, { $pull: { participants: { reader: username } } });
+  } else {
+    // Update the entry if they've joined; otherwise add one
+    result = await challenges.updateOne(
+      { _id: id, year: SEASON, 'participants.reader': username },
+      { $set: { 'participants.$.status': status } }
+    );
+    if (result.matchedCount === 0) {
+      result = await challenges.updateOne(
+        { _id: id, year: SEASON, 'participants.reader': { $ne: username } },
+        { $push: { participants: { reader: username, status } } }
+      );
+    }
+  }
+
+  if (result.matchedCount === 0) {
+    return { error: 'Challenge not found' };
+  }
   return { success: true };
 }
 
