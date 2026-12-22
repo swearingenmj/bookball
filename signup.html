@@ -20,6 +20,22 @@
       --font: 'Archivo', 'Helvetica Neue', Arial, sans-serif;
     }
 
+        .beta-note {
+      background: var(--platinum);
+      border-radius: 10px;
+      padding: 0.75rem 1rem;
+      font-size: 0.875rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .beta-note strong {
+      color: var(--blue);
+      font-size: 0.75rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-right: 0.375rem;
+    }
+
     *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
     button, input { font: inherit; color: inherit; }
     :focus-visible { outline: 3px solid var(--blue-light); outline-offset: 2px; }
@@ -202,6 +218,10 @@
     </div>
 
     <div class="form-side">
+            <p class="beta-note" id="betaBanner" hidden>
+        <strong>Beta</strong>
+        Bookball officially starts January 1. Until then, try anything you like. Books and challenges added before then won’t carry over, but your account will.
+      </p>
       <h1>Create your account</h1>
       <p class="subtitle">Join this year’s Bookball challenge.</p>
 
@@ -249,6 +269,7 @@
   </main>
 
   <script>
+        if (new Date() < new Date(2027, 0, 1)) document.getElementById('betaBanner').hidden = false;
     const API_URL = '/.netlify/functions/api';
 
     // Shows the season year in the monogram. The year itself is set in api.js.

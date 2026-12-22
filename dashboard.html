@@ -27,6 +27,26 @@
       --radius: 20px;
     }
 
+        .beta-banner {
+      background: var(--ink);
+      color: var(--white);
+      text-align: center;
+      font-size: 0.875rem;
+      padding: 0.625rem 1.5rem;
+    }
+
+    .beta-banner strong {
+      display: inline-block;
+      margin-right: 0.5rem;
+      padding: 0.0625rem 0.625rem;
+      border-radius: 999px;
+      background: var(--sand);
+      color: var(--ink);
+      font-size: 0.75rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
     *,
     *::before,
     *::after {
@@ -696,6 +716,10 @@
 </head>
 
 <body>
+    <div class="beta-banner" id="betaBanner" role="note" hidden>
+    <strong>Beta</strong>
+    Bookball officially starts January 1. Until then, try anything you like. Books, challenges and challenge entries added before then won’t carry over, but your account will.
+  </div>
   <header class="header">
     <div class="brand">
       <div class="monogram" aria-hidden="true">
@@ -1534,6 +1558,8 @@
 
     // ---------- Start ----------
     if (loadSession()) {
+          // Shows the beta notice until the season officially starts
+    if (new Date() < new Date(2027, 0, 1)) $('betaBanner').hidden = false;
       $('userInfo').textContent = currentUser;
       refreshDashboard();
       document.addEventListener('visibilitychange', () => {

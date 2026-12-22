@@ -65,6 +65,15 @@ function hashToken(token) {
   return crypto.createHash('sha256').update(token).digest('hex');
 }
 
+// Sends email from the club Gmail account. EMAIL_USER and EMAIL_APP_PASSWORD are set in Netlify.
+async function sendEmail(message) {
+  const transporter = nodemailer.createTransport({
+    service: 'gmail',
+    auth: { user: process.env.EMAIL_USER, pass: process.env.EMAIL_APP_PASSWORD }
+  });
+  await transporter.sendMail({ from: `Bookball <${process.env.EMAIL_USER}>`, ...message });
+}
+
 // Compares two strings without leaking how many characters matched
 function safeEqual(a, b) {
   const bufA = Buffer.from(hashToken(String(a)));
@@ -292,13 +301,7 @@ async function handleRequestPasswordReset(db, { email }) {
   });
 
   const link = `${SITE_URL}/reset-password.html?token=${token}`;
-  const transporter = nodemailer.createTransport({
-    service: 'gmail',
-    auth: { user: process.env.EMAIL_USER, pass: process.env.EMAIL_APP_PASSWORD }
-  });
-
-  await transporter.sendMail({
-    from: `Bookball <${process.env.EMAIL_USER}>`,
+    await sendEmail({
     to: email,
     subject: 'Reset your Bookball password',
     text: `Hi ${user.username},\n\nUse this link to set a new password. It expires in ${RESET_TOKEN_MINUTES} minutes:\n\n${link}\n\nIf you didn't ask for this, you can ignore this email.`
@@ -553,7 +556,36 @@ async function handleCreateChallenge(db, username, input) {
     createdAt: new Date().toISOString()
   });
 
+  // A failed email doesn't undo the challenge; the error goes to the Netlify function log
+  try {
+    await emailNewChallenge(db, username, challenge);
+  } catch (err) {
+    console.error('Challenge email failed:', err);
+  }
+
   return { success: true, challengeId: result.insertedId };
+}
+
+// Tells every member about a new challenge
+async function emailNewChallenge(db, username, c) {
+  const members = await db.collection('users').find({}, { projection: { _id: 0, email: 1 } }).toArray();
+  const emails = members.map((m) => m.email).filter(Boolean);
+  if (!emails.length) return;
+
+  const month = new Date(2000, c.month - 1).toLocaleString('en-US', { month: 'long' });
+  const details = [
+    c.author && `By ${c.author}`,
+    c.pages && `${c.pages} pages`,
+    c.theme && `Theme: ${c.theme}`,
+    c.deadline && `Due ${c.deadline}`,
+  ].filter(Boolean).join('\n');
+
+  await sendEmail({
+    to: process.env.EMAIL_USER,
+    bcc: emails, // everyone gets it, but nobody sees anyone else's address
+    subject: `New Bookball challenge: ${c.book}`,
+    text: `${username} posted a challenge for ${month}: ${c.book}\n\n${details}${c.description ? `\n\n${c.description}` : ''}\n\nJoin it from the dashboard: ${SITE_URL}/dashboard.html`
+  });
 }
 
 async function handleEditChallenge(db, username, { challengeId, ...input }) {
