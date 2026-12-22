@@ -1,13 +1,30 @@
-// Monthly report for the club account, sent just after midnight (UTC) on the 1st.
+// Monthly report for the club account, sent early on the 1st, Eastern time.
 // Netlify runs it on schedule, and only on the live site.
 import { MongoClient } from 'mongodb';
 import nodemailer from 'nodemailer';
 
-export const config = { schedule: '@monthly' };
+// Netlify schedules run on UTC. 06:00 UTC on the 1st is 1 or 2 a.m. Eastern,
+// so the month being reported has fully ended.
+export const config = { schedule: '0 6 1 * *' };
 
 const REPORT_TO = 'bookballclub@gmail.com';
 const INACTIVE_DAYS = 90;
 const FREE_TIER_MB = 512; // MongoDB Atlas free tier storage limit
+const TIME_ZONE = 'America/New_York';
+
+// A date's year, month and hour in Eastern time
+function eastern(date) {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: TIME_ZONE, year: 'numeric', month: 'numeric', hour: 'numeric', hourCycle: 'h23',
+  }).formatToParts(date);
+  const get = (type) => Number(parts.find((p) => p.type === type).value);
+  return { year: get('year'), month: get('month'), hour: get('hour') };
+}
+
+// Midnight Eastern on the 1st of a month: 05:00 UTC in winter, 04:00 UTC in summer
+function easternMonthStart(year, month) {
+  return [4, 5].map((hour) => new Date(Date.UTC(year, month - 1, 1, hour))).find((d) => eastern(d).hour === 0);
+}
 
 export default async () => {
   const client = new MongoClient(process.env.MONGODB_URI);
@@ -15,12 +32,13 @@ export default async () => {
     await client.connect();
     const db = client.db('bookball');
 
-    // The month that just ended
+    // The month that just ended, in Eastern time
     const now = new Date();
-    const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
-    const end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+    const today = eastern(now);
+    const start = easternMonthStart(today.year, today.month - 1);
+    const end = easternMonthStart(today.year, today.month);
     const inRange = { $gte: start.toISOString(), $lt: end.toISOString() }; // for dates saved as text
-    const label = start.toLocaleString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+    const label = start.toLocaleString('en-US', { month: 'long', year: 'numeric', timeZone: TIME_ZONE });
     const inactiveBefore = new Date(now.getTime() - INACTIVE_DAYS * 24 * 60 * 60 * 1000);
 
     const users = db.collection('users');
@@ -48,7 +66,7 @@ export default async () => {
     const pages = books.reduce((sum, b) => sum + (b.pages || 0), 0);
     const newList = newMembers.map((u) => `  - ${u.username}`).join('\n');
     const inactiveList = inactive.map((u) =>
-      `  - ${u.username} (last visit: ${u.lastSeenAt ? u.lastSeenAt.toISOString().slice(0, 10) : 'never'})`).join('\n');
+      `  - ${u.username} (last visit: ${u.lastSeenAt ? u.lastSeenAt.toLocaleDateString('en-CA', { timeZone: TIME_ZONE }) : 'never'})`).join('\n');
 
     const text = [
       `Bookball report for ${label}`,
