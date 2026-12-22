@@ -11,10 +11,15 @@ A fantasy reading challenge tracker for our book club. Members log the books the
 | What | Where | Used for |
 |---|---|---|
 | Code | GitHub repo | Source of truth for the site |
-| Hosting | Netlify (app.netlify.com) | Serves the site and runs the functions |
-| Database | MongoDB Atlas (cloud.mongodb.com), cluster `Cluster0`, database `bookball` | Members, books, challenges, logins |
+| Hosting | Netlify (app.netlify.com), Free plan | Serves the site and runs the functions |
+| Database | MongoDB Atlas (cloud.mongodb.com), cluster `Cluster0`, database `bookball`, free tier (512 MB) | Members, books, challenges, logins |
 | Book lookups | Google Cloud (console.cloud.google.com), project `Bookball` | Books API key for title, author, page and cover search |
 | Backup book lookups | Open Library (openlibrary.org) | Used automatically if Google fails; no account needed |
+| Email | bookballclub@gmail.com | Sends reset and challenge emails; receives the monthly report |
+
+**Function errors:** Netlify → the site → Logs & Metrics → Functions → `api`. Logs are only kept about a day on the Free plan.
+
+**Costs:** Netlify gives 300 credits a month. Each production deploy uses 15, so batch changes into one push. Database writes cost nothing.
 
 ## Environment variables
 
@@ -25,43 +30,47 @@ Set in **two places**: the Netlify dashboard (for the live site) and `.env` (for
 | `MONGODB_URI` | Database connection string | Atlas → Cluster0 → Connect → Drivers |
 | `GOOGLE_BOOKS_API_KEY` | Books API key (restricted to Books API) | Google Cloud → APIs & Services → Credentials |
 | `SIGNUP_CODE` | Code members enter to create an account. If it isn't set, sign-up is closed | Set by the commissioner |
-| `EMAIL_USER` | Gmail address that sends password reset emails | The commissioner's Gmail |
+| `EMAIL_USER` | Gmail address that sends site emails | bookballclub@gmail.com |
 | `EMAIL_APP_PASSWORD` | Gmail app password for that address (not the normal password) | Google Account → Security → App passwords |
 
-In Netlify: Site configuration → Environment variables. Secret values must be entered per context (Production and Deploy Previews at minimum). After changing any variable, trigger a new deploy.
-
-If you rotate the Google key, update **both** `.env` and Netlify.
+In Netlify: Site configuration → Environment variables. Set Production and Deploy Previews at minimum, then trigger a new deploy.
 
 ## Project structure
 
 ```
 bookball/
-├── index.html              Login page
+├── index.html              Login page (also carries the link preview tags)
 ├── signup.html             Account creation (needs the invite code)
 ├── reset-password.html     Password reset by email
-├── dashboard.html          Main member page: standings, stats, logging books, challenges, categories
+├── dashboard.html          Standings, stats, books, challenges, categories, account settings
+├── 404.html                Shown for any missing page
+├── favicon.svg             Tab icon
+├── og-image.png            Link preview image (1200×630)
+├── _headers                Security headers. Add any new image or script host to the policy here
 ├── netlify/functions/
-│   ├── api.js              Everything else: accounts, sessions, books, scoring, season and category rules
-│   └── book-search.mjs     Book lookup (Google Books → Open Library fallback)
+│   ├── api.js              Accounts, sessions, books, challenges, scoring, season and category rules
+│   ├── book-search.mjs     Book lookup (Google Books → Open Library fallback)
+│   └── monthly-report.mjs  Emails the club account a report early on the 1st of each month
 ├── netlify.toml            Netlify settings (must be named exactly this, no leading dot)
 ├── .env                    Local secrets — never committed
 └── .gitignore              Must include .env, .netlify and node_modules/
 ```
 
-`lib/scoring.mjs` and `netlify/functions/leaderboard.mjs` are from an earlier version and aren't used by the current site. They can be deleted.
-
 ## Database collections (`bookball`)
 
 | Collection | Holds |
 |---|---|
-| `users` | Members: name (shown on the site), email, password hash, `createdAt`, `lastSeenAt` |
-| `books` | One document per book logged: reader, title, author, pages, category, audiobook and graphic novel flags, `addedAt` |
+| `users` | Members: name (shown on the site), email, password hash, `createdAt`, `lastSeenAt`, `emailChallenges` (false = no challenge emails) |
+| `books` | One per book logged: reader, title, author, pages, category, audiobook and graphic novel flags, `coverUrl`, `addedAt` |
 | `challenges` | Monthly challenges and each participant's status |
-| `sessions` | Login sessions. Expired ones are deleted automatically |
-| `passwordResets` | Password reset links. Expired ones are deleted automatically |
-| `loginLog` | A record of each login |
+| `sessions` | Login sessions. Deleted automatically when they expire |
+| `passwordResets` | Password reset links. Deleted automatically when they expire |
+| `attempts` | Failed logins, invite-code guesses and reset requests, for rate limits. Deleted automatically |
+| `loginLog` | A record of each login, for the monthly report |
 
-`pointSettings`, `readers` and `entries` are from an earlier version and aren't used by the current site.
+Covers are saved as links only. The images load from Google or Open Library.
+
+Members are linked to their books and challenges by name. Renaming from the Account dialog updates everything; renaming in Atlas doesn't.
 
 ### Challenge documents
 
@@ -72,50 +81,56 @@ bookball/
   "theme": "New year kickoff",
   "book": "Between the World and Me",
   "author": "Ta-Nehisi Coates",
+  "pages": 152,
   "challenger": "Missy S.",
   "deadline": "Jan 31",
+  "description": "",
+  "coverUrl": null,
   "participants": [
     { "reader": "Missy S.", "status": "accepted" }
   ]
 }
 ```
 
-`month` is a number from 1 to 12. `status` is `accepted`, `completed` or `failed`. Names must match `username` in `users` exactly.
+`month` is 1 to 12. `status` is `accepted` (reading) or `completed` (finished). Members join, finish and leave challenges from the dashboard.
 
 ## Scoring rules
 
 - **Per book:** 0.25 points, plus 0.005 per page (200 pages = 1 point)
-- **Category bonus:** each book can count toward one category. Points are awarded until the member hits that category's max. Books count in the order they were logged.
-- **Challenges:** +1 for `completed`, −1 for `failed`, nothing for `accepted`
+- **Category bonus:** each book counts toward one category, until the member hits that category's max. Books count in the order they were logged.
+- **Challenges:** +1 for each finished challenge. No points are taken away.
 - **Minimum length:** 50 pages
 - **No limits on audiobooks or graphic novels.** All reading is reading.
-- **Page counts** fill in from the book lookup, and members can change them.
 
-Members can edit or delete their own books, and the site checks every book against these rules. Points are recalculated from the rules every time the page loads, so changing a rule applies to every book, including ones already logged.
+Points are recalculated every time the page loads, so a rule change applies to every book already logged. The point values, page minimum and categories are at the top of `api.js`.
 
-The point values, page minimum and categories are set at the top of `netlify/functions/api.js`.
+## Season and time zone
 
-## Season year
+The site runs on Eastern time: the season, the current month's challenge, and the monthly report all switch at midnight Eastern.
 
-The year is set in **one place**: `const SEASON = 2027;` near the top of `api.js`. Every page, the date filter, the challenges and the year-based category names read it. Only books logged between January 1 and December 31 of that year count. The "National Book Award" category automatically uses the year before.
-
-Before the season starts, the challenge tile shows January's challenge.
+The year is set in **one place**: `const SEASON = 2027;` near the top of `api.js`. Only books logged during that year count. The "National Book Award" category uses the year before on its own.
 
 ## Testing
 
-- **On your computer:** run `netlify dev` in the bookball folder and open `http://localhost:8888`. This needs `.env`.
-- **Before going live:** push changes to a separate branch (for example `redesign`) and open a pull request on GitHub without merging it. Netlify posts a Deploy Preview link. Merge the pull request when you're happy, and the live site updates.
-- **Testing before the season starts:** books logged now don't count until the season year. To see them, temporarily set `SEASON` to the current year, then change it back before launch.
+- **On your computer:** run `netlify dev` in the bookball folder and open `http://localhost:8888`. This needs `.env`. Local testing uses no credits.
+- **Before going live:** push to a separate branch and open a pull request without merging. Netlify posts a Deploy Preview link. Merge when you're happy.
+- **Security headers:** after a deploy, check the browser console for "Refused to load" messages. That means `_headers` is blocking something.
 
 ## Members
 
-- **Inactive members:** the site records each member's last visit as `lastSeenAt` in `users`. It's never shown on the site. To find members who haven't visited since a date, filter `users` in Atlas with `{ lastSeenAt: { $lt: ISODate("2027-03-01") } }`.
-- **Removing a member:** members can delete their own account from **Account** on the dashboard, which removes their books and challenge entries too. If you delete a member in Atlas instead, also delete their books in `books` with `{ reader: "Their Name" }`.
+- **Inactive members:** `lastSeenAt` in `users` (updated at most every 12 hours, never shown on the site). The monthly report lists anyone with no visit in 90 days.
+- **Removing a member:** members can delete their own account under **Account**. If you delete one in Atlas instead, also delete their books with `{ reader: "Their Name" }`.
 
 ## New year checklist
 
-1. In `api.js`, change `SEASON` to the new year
-2. In `api.js`, update `CATEGORIES`. Category names that mention a year update on their own
-3. Add the new year's challenges to `challenges` in Atlas
+1. In `api.js`, change `SEASON` to the new year. Deploy late Dec 31 or early Jan 1, before anyone posts a January challenge
+2. In `api.js`, update `CATEGORIES`
+3. Post the new year's challenges from the dashboard
 4. Review inactive members and remove anyone who's left
 5. Send the invitation email with the invite code and any rules not enforced on the site
+
+## Backlog
+
+- Recap page
+- Split `api.js` into smaller files
+- Move the CSS into one shared file, and the scripts into files so `'unsafe-inline'` can come out of `_headers`
