@@ -4,6 +4,16 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Bookball - Log in</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <!-- Link preview. Replace YOUR-SITE with the site's real address; previews need the full URL. -->
+  <meta name="description" content="The book club reading challenge. Log books, earn points and climb the shelf.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Bookball">
+  <meta property="og:description" content="The book club reading challenge. Log books, earn points and climb the shelf.">
+  <meta property="og:image" content="https://YOUR-SITE.netlify.app/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
@@ -19,7 +29,8 @@
       --muted: #5C5E70;
       --font: 'Archivo', 'Helvetica Neue', Arial, sans-serif;
     }
-        .beta-note {
+
+    .beta-note {
       background: var(--platinum);
       border-radius: 10px;
       padding: 0.75rem 1rem;
@@ -189,17 +200,17 @@
 
     /* ---------- Phones ---------- */
     @media (max-width: 760px) {
-  .card { grid-template-columns: 1fr; }
-  .art { min-height: 200px; }
-  .monogram { top: 1.5rem; left: 1.5rem; }
-  .frame { inset: 12% 6% 38% 58%; border-width: 5px; }
-  .shapes { top: 20%; right: 10%; bottom: auto; grid-template-columns: repeat(2, 30px); gap: 4px; }
-  .shape { width: 30px; height: 30px; }
-  .shape.square { border-width: 4px; }
-  .wordmark { top: auto; bottom: 1.5rem; left: 1.5rem; font-size: 1.875rem; }
-  .tagline { display: none; }
-  .form-side { padding: 2rem 1.5rem 2.5rem; }
-}
+      .card { grid-template-columns: 1fr; }
+      .art { min-height: 200px; }
+      .monogram { top: 1.5rem; left: 1.5rem; }
+      .frame { inset: 12% 6% 38% 58%; border-width: 5px; }
+      .shapes { top: 20%; right: 10%; bottom: auto; grid-template-columns: repeat(2, 30px); gap: 4px; }
+      .shape { width: 30px; height: 30px; }
+      .shape.square { border-width: 4px; }
+      .wordmark { top: auto; bottom: 1.5rem; left: 1.5rem; font-size: 1.875rem; }
+      .tagline { display: none; }
+      .form-side { padding: 2rem 1.5rem 2.5rem; }
+    }
   </style>
 </head>
 
@@ -217,7 +228,7 @@
     </div>
 
     <div class="form-side">
-            <p class="beta-note" id="betaBanner" hidden>
+      <p class="beta-note" id="betaBanner" hidden>
         <strong>Beta</strong>
         Bookball officially starts January 1. Until then, try anything you like. Books and challenges added before then won’t carry over, but your account will.
       </p>
@@ -249,7 +260,8 @@
   </main>
 
   <script>
-        if (new Date() < new Date(2027, 0, 1)) document.getElementById('betaBanner').hidden = false;
+    // Shows the beta notice until midnight Jan 1, Eastern
+    if (Date.now() < Date.UTC(2027, 0, 1, 5)) document.getElementById('betaBanner').hidden = false;
     const API_URL = '/.netlify/functions/api';
 
     // Shows the season year in the monogram. The year itself is set in api.js.
