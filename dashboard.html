@@ -1,12 +1,14 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Bookball</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap"
+    rel="stylesheet">
 
   <style>
     /* ---------- Design tokens ---------- */
@@ -25,7 +27,13 @@
       --radius: 20px;
     }
 
-    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+    *,
+    *::before,
+    *::after {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
 
     body {
       font-family: var(--font);
@@ -35,8 +43,17 @@
       min-height: 100vh;
     }
 
-    button, input, select { font: inherit; color: inherit; }
-    :focus-visible { outline: 3px solid var(--blue-light); outline-offset: 2px; }
+    button,
+    input,
+    select {
+      font: inherit;
+      color: inherit;
+    }
+
+    :focus-visible {
+      outline: 3px solid var(--blue-light);
+      outline-offset: 2px;
+    }
 
     /* ---------- Header ---------- */
     .header {
@@ -49,7 +66,11 @@
       gap: 1rem;
     }
 
-    .brand { display: flex; align-items: center; gap: 0.875rem; }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.875rem;
+    }
 
     /* Monogram box, borrowed from the portfolio design */
     .monogram {
@@ -72,7 +93,12 @@
       letter-spacing: 0.2em;
     }
 
-    .user { display: flex; align-items: center; gap: 1rem; font-size: 0.875rem; }
+    .user {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      font-size: 0.875rem;
+    }
 
     .link-button {
       background: none;
@@ -107,14 +133,55 @@
       margin-bottom: 1.25rem;
     }
 
-    .shelf-tile  { grid-column: span 12; }
-    .stats-tile  { grid-column: span 5; background: var(--blue); color: var(--white); }
-    .log-tile    { grid-column: span 3; background: var(--ink); color: var(--white); }
-    .challenge-tile { grid-column: span 4; }
-    .books-tile  { grid-column: span 5; }
-    .category-tile { grid-column: span 7; }
+    .tile-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 1rem;
+      margin-bottom: 1.25rem;
+    }
 
-    .empty { color: var(--muted); font-size: 0.9375rem; }
+    .tile-head h2 {
+      margin-bottom: 0;
+    }
+
+    .my-challenges-head {
+      margin-top: 1.5rem;
+      font-weight: 600;
+    }
+
+    .shelf-tile {
+      grid-column: span 12;
+    }
+
+    .stats-tile {
+      grid-column: span 5;
+      background: var(--blue);
+      color: var(--white);
+    }
+
+    .log-tile {
+      grid-column: span 3;
+      background: var(--ink);
+      color: var(--white);
+    }
+
+    .challenge-tile {
+      grid-column: span 4;
+    }
+
+    .books-tile {
+      grid-column: span 5;
+    }
+
+    .category-tile {
+      grid-column: span 7;
+    }
+
+    .empty {
+      color: var(--muted);
+      font-size: 0.9375rem;
+    }
 
     /* ---------- Bookshelf ---------- */
     .shelf {
@@ -131,18 +198,42 @@
       position: relative;
       flex: none;
       border: none;
-      border-radius: 4px 4px 0 0;
+      border-radius: 3px 3px 0 0;
       cursor: pointer;
       overflow: hidden;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: space-between;
-      padding: 1.25rem 0 0.625rem;
+      padding: 1.75rem 0 0.625rem;
+      background: var(--spine);
+      color: var(--spine-text);
       transition: transform 0.2s ease;
     }
 
-    .spine:hover, .spine:focus-visible { transform: translateY(-8px); }
+    .spine:hover,
+    .spine:focus-visible {
+      transform: translateY(-8px);
+    }
+
+    /* Two bands on every spine, like the reference shelf */
+    .spine::before,
+    .spine::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: var(--band-size);
+      background: var(--band);
+    }
+
+    .spine::before {
+      top: 0.625rem;
+    }
+
+    .spine::after {
+      bottom: 2rem;
+    }
 
     .spine-name {
       writing-mode: vertical-rl;
@@ -152,48 +243,29 @@
       letter-spacing: 0.08em;
       font-size: 0.9375rem;
       white-space: nowrap;
+      max-height: calc(100% - 4.5rem);
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
-    .spine-points { font-size: 0.75rem; font-weight: 600; }
-
-    /* Spine colors. Each reader keeps the same color in both shelf orders. */
-    .c-blue       { background: var(--blue); color: var(--white); }
-    .c-sand       { background: var(--sand); color: var(--ink); }
-    .c-ink        { background: var(--ink); color: var(--white); }
-    .c-platinum   { background: var(--platinum); color: var(--ink); }
-    .c-white      { background: var(--white); color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink); }
-    .c-blue-light { background: var(--blue-light); color: var(--white); }
-    .c-blue-dark  { background: var(--blue-dark); color: var(--white); }
-
-    /* Marks your own book with a band in the spine's text color */
-    .spine.is-you::after {
-      content: '';
-      position: absolute;
-      top: 0.5rem;
-      left: 22%;
-      right: 22%;
-      height: 3px;
-      background: currentColor;
-    }
-
-    .shelf-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 1.25rem; }
-    .shelf-head h2 { margin-bottom: 0; }
-
-    .toggle { display: inline-flex; background: var(--platinum); border-radius: 999px; padding: 3px; }
-
-    .toggle button {
-      border: none;
-      background: transparent;
-      border-radius: 999px;
-      padding: 0.375rem 0.875rem;
-      font-size: 0.8125rem;
+    .spine-points {
+      font-size: 0.75rem;
       font-weight: 600;
-      cursor: pointer;
     }
 
-    .toggle button[aria-pressed="true"] { background: var(--white); }
+    .shelf-head {
+      margin-bottom: 1.25rem;
+    }
 
-    .shelf-note { margin-top: 0.875rem; font-size: 0.875rem; color: var(--muted); }
+    .shelf-head h2 {
+      margin-bottom: 0;
+    }
+
+    .shelf-note {
+      margin-top: 0.875rem;
+      font-size: 0.875rem;
+      color: var(--muted);
+    }
 
     /* ---------- Your stats ---------- */
     .rank-numeral {
@@ -208,23 +280,74 @@
       pointer-events: none;
     }
 
-    .points-total { font-size: 3.5rem; font-weight: 800; font-stretch: 110%; line-height: 1; }
-    .points-label { margin-bottom: 1.75rem; opacity: 0.8; }
+    .points-total {
+      font-size: 3.5rem;
+      font-weight: 800;
+      font-stretch: 110%;
+      line-height: 1;
+    }
 
-    .stat-row { display: flex; gap: 2rem; flex-wrap: wrap; position: relative; }
-    .stat-row strong { display: block; font-size: 1.5rem; font-weight: 700; }
-    .stat-row span { font-size: 0.875rem; opacity: 0.8; }
+    .points-label {
+      margin-bottom: 1.75rem;
+      opacity: 0.8;
+    }
+
+    .stat-row {
+      display: flex;
+      gap: 2rem;
+      flex-wrap: wrap;
+      position: relative;
+    }
+
+    .stat-row strong {
+      display: block;
+      font-size: 1.5rem;
+      font-weight: 700;
+    }
+
+    .stat-row span {
+      font-size: 0.875rem;
+      opacity: 0.8;
+    }
 
     /* ---------- Log a book ---------- */
-    .log-tile { display: flex; flex-direction: column; justify-content: space-between; gap: 1.5rem; }
+    .log-tile {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 1.5rem;
+    }
 
     /* Geometric shapes from the sample image */
-    .shapes { display: grid; grid-template-columns: repeat(2, 48px); gap: 6px; }
-    .shape { width: 48px; height: 48px; }
-    .shape.quarter { background: var(--blue-light); border-radius: 48px 0 0 0; }
-    .shape.square  { border: 6px solid var(--white); }
-    .shape.circle  { background: var(--platinum); border-radius: 50%; }
-    .shape.half    { background: var(--blue); border-radius: 48px 48px 0 0; }
+    .shapes {
+      display: grid;
+      grid-template-columns: repeat(2, 48px);
+      gap: 6px;
+    }
+
+    .shape {
+      width: 48px;
+      height: 48px;
+    }
+
+    .shape.quarter {
+      background: var(--blue-light);
+      border-radius: 48px 0 0 0;
+    }
+
+    .shape.square {
+      border: 6px solid var(--white);
+    }
+
+    .shape.circle {
+      background: var(--platinum);
+      border-radius: 50%;
+    }
+
+    .shape.half {
+      background: var(--blue);
+      border-radius: 48px 48px 0 0;
+    }
 
     .btn {
       border: none;
@@ -234,17 +357,79 @@
       cursor: pointer;
     }
 
-    .btn-light { background: var(--white); color: var(--ink); }
-    .btn-blue { background: var(--blue); color: var(--white); }
-    .btn-plain { background: var(--platinum); color: var(--ink); }
-    .btn:disabled { opacity: 0.6; cursor: wait; }
-    .btn-danger { background: #B3261E; color: var(--white); }
-    #deleteBookBtn { margin-left: auto; }
-    .edit-link { font-size: 0.8125rem; margin-top: 0.25rem; }
-    .item-end { text-align: right; }
+    .btn-light {
+      background: var(--white);
+      color: var(--ink);
+    }
+
+    .btn-blue {
+      background: var(--blue);
+      color: var(--white);
+    }
+
+    .btn-plain {
+      background: var(--platinum);
+      color: var(--ink);
+    }
+
+    .btn:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
+
+    .btn-danger {
+      background: #B3261E;
+      color: var(--white);
+    }
+
+        .field textarea {
+      padding: 0.75rem 0.875rem;
+      border: 2px solid var(--platinum);
+      border-radius: 10px;
+      background: var(--white);
+      font: inherit;
+      color: inherit;
+      resize: vertical;
+      min-height: 6rem;
+    }
+
+    .field textarea:focus {
+      border-color: var(--blue);
+      outline: none;
+    }
+
+    .challenge-description {
+      font-size: 0.875rem;
+      margin-top: 0.5rem;
+    }
+
+    /* Long descriptions are cut to 4 lines in the tile; "See all" shows the whole thing */
+    .challenge-tile .challenge-description {
+      display: -webkit-box;
+      -webkit-line-clamp: 4;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    #deleteBookBtn {
+      margin-left: auto;
+    }
+
+    .edit-link {
+      font-size: 0.8125rem;
+      margin-top: 0.25rem;
+    }
+
+    .item-end {
+      text-align: right;
+    }
 
     /* ---------- Lists (books, challenges) ---------- */
-    .list { list-style: none; max-height: 420px; overflow-y: auto; }
+    .list {
+      list-style: none;
+      max-height: 420px;
+      overflow-y: auto;
+    }
 
     .list li {
       display: flex;
@@ -255,10 +440,24 @@
       border-bottom: 1px solid var(--platinum);
     }
 
-    .list li:last-child { border-bottom: none; }
-    .item-title { font-weight: 600; }
-    .item-sub { font-size: 0.875rem; color: var(--muted); }
-    .item-points { font-weight: 700; color: var(--blue); white-space: nowrap; }
+    .list li:last-child {
+      border-bottom: none;
+    }
+
+    .item-title {
+      font-weight: 600;
+    }
+
+    .item-sub {
+      font-size: 0.875rem;
+      color: var(--muted);
+    }
+
+    .item-points {
+      font-weight: 700;
+      color: var(--blue);
+      white-space: nowrap;
+    }
 
     /* ---------- Categories ---------- */
     .categories {
@@ -277,11 +476,30 @@
       padding: 0.375rem 0;
     }
 
-    .pips { display: flex; gap: 4px; }
-    .pip { width: 14px; height: 14px; border: 2px solid var(--blue); border-radius: 50%; }
-    .pip.filled { background: var(--blue); }
-    .categories .done { color: var(--muted); }
-    .cat-points { font-weight: 700; color: var(--blue); }
+    .pips {
+      display: flex;
+      gap: 4px;
+    }
+
+    .pip {
+      width: 14px;
+      height: 14px;
+      border: 2px solid var(--blue);
+      border-radius: 50%;
+    }
+
+    .pip.filled {
+      background: var(--blue);
+    }
+
+    .categories .done {
+      color: var(--muted);
+    }
+
+    .cat-points {
+      font-weight: 700;
+      color: var(--blue);
+    }
 
     /* ---------- Dialogs ---------- */
     dialog {
@@ -292,7 +510,9 @@
       margin: auto;
     }
 
-    dialog::backdrop { background: rgba(5, 3, 11, 0.55); }
+    dialog::backdrop {
+      background: rgba(5, 3, 11, 0.55);
+    }
 
     .dialog-head {
       display: flex;
@@ -302,25 +522,64 @@
       margin-bottom: 1.5rem;
     }
 
-    .dialog-head h2 { font-size: 1.75rem; font-weight: 800; font-stretch: 115%; line-height: 1.1; }
-    .close { background: none; border: none; font-size: 1.75rem; line-height: 1; cursor: pointer; }
+    .dialog-head h2 {
+      font-size: 1.75rem;
+      font-weight: 800;
+      font-stretch: 115%;
+      line-height: 1.1;
+    }
 
-    .field { display: flex; flex-direction: column; gap: 0.375rem; margin-bottom: 1rem; }
-    .field label { font-size: 0.875rem; font-weight: 600; }
+    .close {
+      background: none;
+      border: none;
+      font-size: 1.75rem;
+      line-height: 1;
+      cursor: pointer;
+    }
 
-    .field input, .field select {
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 0.375rem;
+      margin-bottom: 1rem;
+    }
+
+    .field label {
+      font-size: 0.875rem;
+      font-weight: 600;
+    }
+
+    .field input,
+    .field select {
       padding: 0.75rem 0.875rem;
       border: 2px solid var(--platinum);
       border-radius: 10px;
       background: var(--white);
     }
 
-    .field input:focus, .field select:focus { border-color: var(--blue); outline: none; }
-    .field-row { display: grid; grid-template-columns: 2fr 1fr; gap: 1rem; }
-    .hint { font-size: 0.8125rem; color: var(--muted); }
+    .field input:focus,
+    .field select:focus {
+      border-color: var(--blue);
+      outline: none;
+    }
+
+    .field-row {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 1rem;
+    }
+
+    .hint {
+      font-size: 0.8125rem;
+      color: var(--muted);
+    }
 
     /* Book lookup: suggestions that appear under the title field */
-    .lookup-box { position: relative; display: flex; flex-direction: column; }
+    .lookup-box {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+    }
 
     .suggestions {
       position: absolute;
@@ -346,9 +605,13 @@
       cursor: pointer;
     }
 
-    .suggestions li:hover, .suggestions li[aria-selected="true"] { background: var(--platinum); }
+    .suggestions li:hover,
+    .suggestions li[aria-selected="true"] {
+      background: var(--platinum);
+    }
 
-    .suggestions img, .cover-blank {
+    .suggestions img,
+    .cover-blank {
       width: 36px;
       height: 52px;
       object-fit: cover;
@@ -356,30 +619,78 @@
       background: var(--platinum);
     }
 
-    .checks { display: flex; gap: 1.5rem; margin: 0.5rem 0 1.5rem; }
-    .checks label { display: flex; align-items: center; gap: 0.5rem; cursor: pointer; }
-    .checks input { width: 18px; height: 18px; accent-color: var(--blue); }
+    .checks {
+      display: flex;
+      gap: 1.5rem;
+      margin: 0.5rem 0 1.5rem;
+    }
 
-    .actions { display: flex; gap: 0.75rem; }
+    .checks label {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      cursor: pointer;
+    }
 
-    .message { font-size: 0.875rem; margin-bottom: 1rem; }
-    .message.error { color: #B3261E; }
-    .message.success { color: var(--blue); }
+    .checks input {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--blue);
+    }
+
+    .actions {
+      display: flex;
+      gap: 0.75rem;
+    }
+
+    .message {
+      font-size: 0.875rem;
+      margin-bottom: 1rem;
+    }
+
+    .message.error {
+      color: #B3261E;
+    }
+
+    .message.success {
+      color: var(--blue);
+    }
 
     /* ---------- Responsive ---------- */
     @media (max-width: 960px) {
-      .stats-tile, .challenge-tile, .books-tile, .category-tile { grid-column: span 12; }
-      .log-tile { grid-column: span 12; flex-direction: row; align-items: center; }
-      .categories { grid-template-columns: 1fr; }
+
+      .stats-tile,
+      .challenge-tile,
+      .books-tile,
+      .category-tile {
+        grid-column: span 12;
+      }
+
+      .log-tile {
+        grid-column: span 12;
+        flex-direction: row;
+        align-items: center;
+      }
+
+      .categories {
+        grid-template-columns: 1fr;
+      }
     }
 
     @media (max-width: 560px) {
-      .user span { display: none; }
-      .field-row { grid-template-columns: 1fr; }
+      .user span {
+        display: none;
+      }
+
+      .field-row {
+        grid-template-columns: 1fr;
+      }
     }
 
     @media (prefers-reduced-motion: reduce) {
-      .spine { transition: none; }
+      .spine {
+        transition: none;
+      }
     }
   </style>
 </head>
@@ -404,13 +715,11 @@
     <section class="tile shelf-tile">
       <div class="shelf-head">
         <h2>Standings</h2>
-        <div class="toggle" role="group" aria-label="Shelf order">
-          <button type="button" data-order="shelf" aria-pressed="true">Bookshelf</button>
-          <button type="button" data-order="ranked" aria-pressed="false">By points</button>
-        </div>
       </div>
-      <div class="shelf" id="shelf"><p class="empty">Loading standings…</p></div>
-      <p class="shelf-note">Taller books mean more books read, and wider books mean more pages. Select one to see that reader’s list.</p>
+      <div class="shelf" id="shelf">
+        <p class="empty">Loading standings…</p>
+      </div>
+      <p class="shelf-note">Ordered from most points to least. Select a book to see that reader’s list.</p>
     </section>
 
     <!-- Your stats -->
@@ -430,22 +739,30 @@
     <!-- Log a book -->
     <section class="tile log-tile">
       <div class="shapes" aria-hidden="true">
-        <div class="shape quarter"></div><div class="shape square"></div>
-        <div class="shape circle"></div><div class="shape half"></div>
+        <div class="shape quarter"></div>
+        <div class="shape square"></div>
+        <div class="shape circle"></div>
+        <div class="shape half"></div>
       </div>
       <button class="btn btn-light" id="openLogBtn">Log a book</button>
     </section>
 
-    <!-- Monthly challenge -->
+        <!-- Monthly challenge -->
     <section class="tile challenge-tile">
-      <h2 id="challengeHeading">Monthly challenge</h2>
+      <div class="tile-head">
+        <h2 id="challengeHeading">Monthly challenge</h2>
+        <button class="link-button" id="newChallengeBtn">New challenge</button>
+      </div>
       <div id="challenges"><p class="empty">Loading challenges…</p></div>
+      <div id="myChallenges"></div>
     </section>
 
     <!-- Your books -->
     <section class="tile books-tile">
       <h2>Your books</h2>
-      <ul class="list" id="myBooks"><li class="empty">Loading books…</li></ul>
+      <ul class="list" id="myBooks">
+        <li class="empty">Loading books…</li>
+      </ul>
     </section>
 
     <!-- Categories -->
@@ -466,8 +783,8 @@
       <div class="field">
         <label for="bookTitle">Title</label>
         <div class="lookup-box">
-          <input type="text" id="bookTitle" required autocomplete="off"
-                 role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="suggestions">
+          <input type="text" id="bookTitle" required autocomplete="off" role="combobox" aria-autocomplete="list"
+            aria-expanded="false" aria-controls="suggestions">
           <ul class="suggestions" id="suggestions" role="listbox" hidden></ul>
         </div>
         <p class="hint">Start typing, then pick your book to fill in the author and pages.</p>
@@ -494,6 +811,61 @@
         <button type="submit" class="btn btn-blue" id="logSubmit">Log book</button>
         <button type="button" class="btn btn-plain" data-close>Cancel</button>
         <button type="button" class="btn btn-danger" id="deleteBookBtn" hidden>Delete</button>
+      </div>
+    </form>
+  </dialog>
+
+    <!-- New or edited challenge -->
+  <dialog id="challengeDialog" aria-labelledby="challengeTitle">
+    <div class="dialog-head">
+      <h2 id="challengeTitle">New challenge</h2>
+      <button class="close" data-close aria-label="Close">×</button>
+    </div>
+    <div class="message" id="challengeMessage" role="status"></div>
+        <form id="challengeForm">
+      <div class="field">
+        <label for="challengeBook">Book</label>
+        <div class="lookup-box">
+          <input type="text" id="challengeBook" maxlength="200" required autocomplete="off"
+            role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="challengeSuggestions">
+          <ul class="suggestions" id="challengeSuggestions" role="listbox" hidden></ul>
+        </div>
+        <p class="hint">Start typing, then pick the book to fill in the details.</p>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="challengeAuthor">Author</label>
+          <input type="text" id="challengeAuthor" maxlength="200">
+        </div>
+        <div class="field">
+          <label for="challengePages">Pages</label>
+          <input type="number" id="challengePages" min="1" max="10000">
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="challengeTheme">Theme</label>
+          <input type="text" id="challengeTheme" maxlength="100">
+          <p class="hint">For example, Women’s History Month.</p>
+        </div>
+        <div class="field">
+          <label for="challengeMonth">Month</label>
+          <select id="challengeMonth" required></select>
+        </div>
+      </div>
+      <div class="field">
+        <label for="challengeDeadline">Deadline</label>
+        <input type="text" id="challengeDeadline" maxlength="40">
+        <p class="hint">For example, Mar 31.</p>
+      </div>
+      <div class="field">
+        <label for="challengeDescription">Description</label>
+        <textarea id="challengeDescription" maxlength="600"></textarea>
+        <p class="hint">A few sentences to help people decide whether to join.</p>
+      </div>
+      <div class="actions">
+        <button type="submit" class="btn btn-blue" id="challengeSubmit">Post challenge</button>
+        <button type="button" class="btn btn-plain" data-close>Cancel</button>
       </div>
     </form>
   </dialog>
@@ -543,6 +915,9 @@
     let allBooks = [];
     let categories = []; // this season's categories, sent by the API
     let editingId = null; // the book being edited, or null when logging a new one
+    let myChallenges = [];          // challenges the logged-in member posted
+    let editingChallengeId = null;  // the challenge being edited, or null for a new one
+    let currentMonth = 1;
 
     // ---------- Helpers ----------
     const $ = (id) => document.getElementById(id);
@@ -612,55 +987,56 @@
       document.title = `Bookball ${text}`;
     }
 
-    // Spine colors, assigned by name so each reader always gets the same one
-    const SPINE_COLORS = ['c-blue', 'c-sand', 'c-ink', 'c-platinum', 'c-white', 'c-blue-light', 'c-blue-dark'];
+    // Spine colors, from the reference shelf
+    const SPINE_PALETTE = [
+      { bg: '#E63B2E', text: '#FFFFFF', band: '#8E1C14' }, // red
+      { bg: '#F59B3A', text: '#05030B', band: '#FFD36E' }, // orange
+      { bg: '#0F9AA8', text: '#05030B', band: '#075A63' }, // teal
+      { bg: '#0B5D4B', text: '#FFFFFF', band: '#8CC9B8' }, // dark green
+      { bg: '#4A3A8C', text: '#FFFFFF', band: '#2A1F57' }, // purple
+      { bg: '#8C78B4', text: '#FFFFFF', band: '#5B4885' }, // lavender
+      { bg: '#8CC152', text: '#05030B', band: '#4E7F22' }, // light green
+      { bg: '#FFC94D', text: '#05030B', band: '#F07A2E' }, // yellow
+      { bg: '#F26849', text: '#05030B', band: '#A8331C' }, // coral
+      { bg: '#8FCAD3', text: '#05030B', band: '#2C7F8C' }, // light blue
+      { bg: '#E9E1CE', text: '#05030B', band: '#4A3A8C' }, // cream
+    ];
 
-    // Turns a name into a fixed number, for a "random" order that doesn't reshuffle on every refresh
     function hashName(text) {
       let hash = 0;
       for (const ch of text) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
       return hash;
     }
 
-    function getShelfOrder() {
-      try { return localStorage.getItem('shelfOrder') || 'shelf'; } catch (error) { return 'shelf'; }
+    // A "random" number from 0 to 1 that stays the same for a name, so books don't change on refresh
+    function seeded(name, salt) {
+      let h = hashName(salt + ':' + name);
+      h = Math.imul(h ^ (h >>> 16), 0x45d9f3b);
+      h = Math.imul(h ^ (h >>> 16), 0x45d9f3b);
+      return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
     }
 
-    function setShelfOrder(order) {
-      try { localStorage.setItem('shelfOrder', order); } catch (error) { /* just won't be remembered */ }
-      document.querySelectorAll('.toggle button').forEach((btn) =>
-        btn.setAttribute('aria-pressed', String(btn.dataset.order === order)));
-      if (leaderboard.length) renderShelf(); // otherwise the data hasn't loaded yet
-    }
-
+    // Books are always in leaderboard order: most points first
     function renderShelf() {
       if (!leaderboard.length) {
         $('shelf').innerHTML = '<p class="empty">No books logged yet. The first one starts the shelf.</p>';
         return;
       }
 
-      const mostBooks = Math.max(...leaderboard.map((r) => r.booksCount), 1);
-      const mostPages = Math.max(...leaderboard.map((r) => r.pagesCount), 1);
-      const rankOf = new Map(leaderboard.map((r, i) => [r.username, i + 1]));
-
-      // "By points" uses the leaderboard order; "Bookshelf" mixes readers like a real shelf
-      const readers = getShelfOrder() === 'ranked'
-        ? leaderboard
-        : [...leaderboard].sort((a, b) => hashName(a.username) - hashName(b.username));
-
-      $('shelf').innerHTML = readers.map((reader) => {
-        // Sizes are relative to the top reader and capped, so the shelf stays tidy
-        const height = 150 + (reader.booksCount / mostBooks) * 110; // 150 to 260px
-        const width = 36 + (reader.pagesCount / mostPages) * 28;    // 36 to 64px
-        const color = SPINE_COLORS[hashName('color:' + reader.username) % SPINE_COLORS.length];
-        const you = reader.username === currentUser ? ' is-you' : '';
+      $('shelf').innerHTML = leaderboard.map((reader, i) => {
+        const name = reader.username;
+        const height = Math.round(190 + seeded(name, 'height') * 80); // 190 to 270px
+        const width = Math.round(40 + seeded(name, 'width') * 26);    // 40 to 66px
+        const look = SPINE_PALETTE[Math.floor(seeded(name, 'color') * SPINE_PALETTE.length)];
+        const band = 4 + Math.floor(seeded(name, 'band') * 3) * 3;   // 4, 7 or 10px
         return `
-          <button class="spine ${color}${you}" style="height:${height}px; width:${width}px"
-                  data-reader="${escapeHtml(reader.username)}"
-                  aria-label="${escapeHtml(reader.username)}, rank ${rankOf.get(reader.username)}, ${round(reader.points)} points>
-            <span class="spine-name">${escapeHtml(reader.username)}</span>
-            <span class="spine-points">${Math.round(reader.points)}</span>
-          </button>`;
+      <button class="spine"
+              style="height:${height}px; width:${width}px; --spine:${look.bg}; --spine-text:${look.text}; --band:${look.band}; --band-size:${band}px"
+              data-reader="${escapeHtml(name)}"
+              aria-label="${escapeHtml(name)}, rank ${i + 1}, ${round(reader.points)} points">
+        <span class="spine-name">${escapeHtml(name)}</span>
+        <span class="spine-points">${Math.round(reader.points)}</span>
+      </button>`;
       }).join('');
     }
 
@@ -724,6 +1100,45 @@
         </ul>`).join('');
     }
 
+        const monthName = (n) => new Date(2000, n - 1).toLocaleString('en-US', { month: 'long' });
+
+    function renderMyChallenges() {
+      $('myChallenges').innerHTML = myChallenges.length ? `
+        <p class="item-sub my-challenges-head">Challenges you’ve posted</p>
+        <ul class="list">
+          ${myChallenges.map((c) => `
+            <li>
+              <div>
+                <div class="item-title">${escapeHtml(c.book)}</div>
+                <div class="item-sub">${monthName(c.month)}</div>
+              </div>
+              <button class="link-button edit-link" data-edit-challenge="${escapeHtml(c._id)}">Edit</button>
+            </li>`).join('')}
+        </ul>` : '';
+    }
+
+    // Opens the challenge form, empty for a new challenge or filled in for editing
+    function openChallengeForm(challenge = null) {
+      editingChallengeId = challenge ? challenge._id : null;
+      $('challengeForm').reset();
+      $('challengeMessage').textContent = '';
+      $('challengeTitle').textContent = challenge ? 'Edit challenge' : 'New challenge';
+      $('challengeSubmit').textContent = challenge ? 'Save changes' : 'Post challenge';
+
+      $('challengeMonth').innerHTML = Array.from({ length: 12 }, (_, i) =>
+        `<option value="${i + 1}">${monthName(i + 1)}</option>`).join('');
+      $('challengeMonth').value = String(challenge ? challenge.month : currentMonth);
+
+      if (challenge) {
+        $('challengeBook').value = challenge.book || '';
+        $('challengeAuthor').value = challenge.author || '';
+        $('challengeTheme').value = challenge.theme || '';
+        $('challengeDeadline').value = challenge.deadline || '';
+      }
+
+      $('challengeDialog').showModal();
+    }
+
     // Builds the category dropdown, turning off categories you've maxed out
     // or that need more pages than the book has
     function renderCategoryOptions() {
@@ -756,51 +1171,122 @@
       $('readerDialog').showModal();
     }
 
-    // ---------- Book lookup ----------
-    // Searches Google Books (with Open Library as backup) through netlify/functions/book-search.mjs
+        // ---------- Book lookup ----------
+    // Searches Google Books (with Open Library as backup) through netlify/functions/book-search.mjs.
+    // The book form and the challenge form both use it.
     const SEARCH_URL = '/.netlify/functions/book-search';
-    let suggestions = [];
-    let activeIndex = -1;
-    let searchTimer = null;
-    let latestSearch = 0;
 
-    function closeSuggestions() {
-      $('suggestions').hidden = true;
-      $('bookTitle').setAttribute('aria-expanded', 'false');
-      $('bookTitle').removeAttribute('aria-activedescendant');
-      activeIndex = -1;
+    // Strips any HTML tags and trims long descriptions to about 500 characters
+    function shortDescription(text) {
+      const plain = String(text || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+      if (plain.length <= 500) return plain;
+      return plain.slice(0, plain.slice(0, 500).lastIndexOf(' ')) + '…';
     }
 
-    function showSuggestions() {
-      if (!suggestions.length) return closeSuggestions();
+    // Turns a text field into a book search. onChoose gets the picked book.
+    function attachBookLookup(input, list, onChoose) {
+      let results = [];
+      let activeIndex = -1;
+      let timer = null;
+      let latest = 0;
 
-      $('suggestions').innerHTML = suggestions.map((book, i) => `
-        <li role="option" id="suggestion-${i}" data-index="${i}" aria-selected="${i === activeIndex}">
-          ${book.coverUrl ? `<img src="${escapeHtml(book.coverUrl)}" alt="">` : '<span class="cover-blank"></span>'}
-          <span>
-            <span class="item-title">${escapeHtml(book.title)}</span><br>
-            <span class="item-sub">${escapeHtml((book.authors || []).join(', '))}${book.pages ? `, ${book.pages} pages` : ''}</span>
-          </span>
-        </li>`).join('');
-
-      $('suggestions').hidden = false;
-      $('bookTitle').setAttribute('aria-expanded', 'true');
-      if (activeIndex >= 0) $('bookTitle').setAttribute('aria-activedescendant', `suggestion-${activeIndex}`);
-    }
-
-    async function searchBooks(query) {
-      const searchId = ++latestSearch;
-      try {
-        const response = await fetch(`${SEARCH_URL}?q=${encodeURIComponent(query)}`);
-        const results = await response.json();
-        if (searchId !== latestSearch) return; // a newer search has started; ignore this one
-        suggestions = Array.isArray(results) ? results.slice(0, 6) : [];
+      function close() {
+        list.hidden = true;
+        input.setAttribute('aria-expanded', 'false');
+        input.removeAttribute('aria-activedescendant');
         activeIndex = -1;
-        showSuggestions();
-      } catch (error) {
-        closeSuggestions(); // lookup is a shortcut; the form still works without it
       }
+
+      function show() {
+        if (!results.length) return close();
+
+        list.innerHTML = results.map((book, i) => `
+          <li role="option" id="${list.id}-${i}" data-index="${i}" aria-selected="${i === activeIndex}">
+            ${book.coverUrl ? `<img src="${escapeHtml(book.coverUrl)}" alt="">` : '<span class="cover-blank"></span>'}
+            <span>
+              <span class="item-title">${escapeHtml(book.title)}</span><br>
+              <span class="item-sub">${escapeHtml((book.authors || []).join(', '))}${book.pages ? `, ${book.pages} pages` : ''}</span>
+            </span>
+          </li>`).join('');
+
+        list.hidden = false;
+        input.setAttribute('aria-expanded', 'true');
+        if (activeIndex >= 0) input.setAttribute('aria-activedescendant', `${list.id}-${activeIndex}`);
+      }
+
+      async function search(query) {
+        const searchId = ++latest;
+        try {
+          const response = await fetch(`${SEARCH_URL}?q=${encodeURIComponent(query)}`);
+          const data = await response.json();
+          if (searchId !== latest) return; // a newer search has started; ignore this one
+          results = Array.isArray(data) ? data.slice(0, 6) : [];
+          activeIndex = -1;
+          show();
+        } catch (error) {
+          close(); // lookup is a shortcut; the form still works without it
+        }
+      }
+
+      function choose(index) {
+        const book = results[index];
+        close();
+        onChoose(book);
+      }
+
+      // Waits until typing pauses before searching
+      input.addEventListener('input', () => {
+        clearTimeout(timer);
+        const query = input.value.trim();
+        if (query.length < 3) {
+          latest++;
+          return close();
+        }
+        timer = setTimeout(() => search(query), 300);
+      });
+
+      input.addEventListener('keydown', (e) => {
+        if (list.hidden) return;
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          e.preventDefault();
+          const step = e.key === 'ArrowDown' ? 1 : -1;
+          activeIndex = (activeIndex + step + results.length) % results.length;
+          show();
+        } else if (e.key === 'Enter' && activeIndex >= 0) {
+          e.preventDefault();
+          choose(activeIndex);
+        } else if (e.key === 'Escape') {
+          e.preventDefault(); // close the list, not the whole dialog
+          close();
+        }
+      });
+
+      // mousedown fires before the field loses focus, so the click lands
+      list.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        const option = e.target.closest('li');
+        if (option) choose(Number(option.dataset.index));
+      });
+
+      input.addEventListener('blur', close);
+      return { close };
     }
+
+    const bookLookup = attachBookLookup($('bookTitle'), $('suggestions'), (book) => {
+      $('bookTitle').value = book.title;
+      $('bookAuthor').value = (book.authors || []).join(', ');
+      if (book.pages) $('bookPages').value = book.pages;
+      renderCategoryOptions();
+      $('bookPages').focus();
+    });
+
+    const challengeLookup = attachBookLookup($('challengeBook'), $('challengeSuggestions'), (book) => {
+      $('challengeBook').value = book.title;
+      $('challengeAuthor').value = (book.authors || []).join(', ');
+      $('challengePages').value = book.pages || '';
+      $('challengeDescription').value = shortDescription(book.description);
+      $('challengeTheme').focus();
+    });
 
     // Fills in the form from the chosen book. Everything stays editable.
     function chooseSuggestion(index) {
@@ -808,7 +1294,7 @@
       $('bookTitle').value = book.title;
       $('bookAuthor').value = (book.authors || []).join(', ');
       if (book.pages) $('bookPages').value = book.pages;
-      closeSuggestions();
+      bookLookup.close();
       renderCategoryOptions();
       $('bookPages').focus();
     }
@@ -819,7 +1305,7 @@
       const query = $('bookTitle').value.trim();
       if (query.length < 3) {
         latestSearch++;
-        return closeSuggestions();
+        return bookLookup.close();
       }
       searchTimer = setTimeout(() => searchBooks(query), 300);
     });
@@ -836,7 +1322,7 @@
         chooseSuggestion(activeIndex);
       } else if (e.key === 'Escape') {
         e.preventDefault(); // close the list, not the whole dialog
-        closeSuggestions();
+        bookLookup.close();
       }
     });
 
@@ -865,7 +1351,10 @@
         renderStats(myBooks);
         renderMyBooks(myBooks);
         renderCategories(myBooks);
+        currentMonth = season.month;
+        myChallenges = season.myChallenges || [];
         renderChallenges(season.challenges, season.month);
+        renderMyChallenges();
       } catch (error) {
         console.error('Failed to load dashboard:', error);
         $('shelf').innerHTML = '<p class="empty">Standings didn’t load. Refresh the page to try again.</p>';
@@ -873,9 +1362,6 @@
     }
 
     // ---------- Events ----------
-    document.querySelectorAll('.toggle button').forEach((btn) =>
-      btn.addEventListener('click', () => setShelfOrder(btn.dataset.order)));
-
     $('shelf').addEventListener('click', (e) => {
       const spine = e.target.closest('.spine');
       if (spine) openReader(spine.dataset.reader);
@@ -900,7 +1386,7 @@
         $('bookGraphic').checked = book.isGraphicNovel;
       }
 
-      closeSuggestions();
+      bookLookup.close();
       renderCategoryOptions();
       if (book) $('bookCategory').value = book.category || '';
       $('logDialog').showModal();
@@ -976,6 +1462,45 @@
       }
     });
 
+        $('newChallengeBtn').addEventListener('click', () => openChallengeForm());
+
+    $('myChallenges').addEventListener('click', (e) => {
+      const link = e.target.closest('[data-edit-challenge]');
+      if (link) openChallengeForm(myChallenges.find((c) => c._id === link.dataset.editChallenge));
+    });
+
+    $('challengeForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const message = $('challengeMessage');
+
+      const challenge = {
+        month: Number($('challengeMonth').value),
+        book: $('challengeBook').value.trim(),
+        author: $('challengeAuthor').value.trim(),
+        theme: $('challengeTheme').value.trim(),
+        deadline: $('challengeDeadline').value.trim(),
+      };
+
+      $('challengeSubmit').disabled = true;
+      try {
+        const result = editingChallengeId
+          ? await callAPI('editChallenge', { challengeId: editingChallengeId, ...challenge })
+          : await callAPI('createChallenge', challenge);
+        if (result.error) {
+          message.className = 'message error';
+          message.textContent = result.error;
+          return;
+        }
+        $('challengeDialog').close();
+        await refreshDashboard();
+      } catch (error) {
+        message.className = 'message error';
+        message.textContent = 'The challenge wasn’t saved. Check your connection and try again.';
+      } finally {
+        $('challengeSubmit').disabled = false;
+      }
+    });
+
     $('accountBtn').addEventListener('click', () => {
       $('accountForm').reset();
       $('accountMessage').textContent = '';
@@ -1010,7 +1535,6 @@
     // ---------- Start ----------
     if (loadSession()) {
       $('userInfo').textContent = currentUser;
-      setShelfOrder(getShelfOrder());
       refreshDashboard();
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible') refreshDashboard();
@@ -1018,4 +1542,5 @@
     }
   </script>
 </body>
+
 </html>

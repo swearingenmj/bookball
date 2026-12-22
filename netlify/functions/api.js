@@ -162,7 +162,13 @@ exports.handler = async (event) => {
         result = { season: SEASON }; // lets the login pages show the year
         break;
       case 'getSeason':
-        result = await handleGetSeason(db);
+        result = await handleGetSeason(db, username);
+        break;
+      case 'createChallenge':
+        result = await handleCreateChallenge(db, username, data);
+        break;
+      case 'editChallenge':
+        result = await handleEditChallenge(db, username, data);
         break;
       case 'addBook':
         result = await handleAddBook(db, username, data);
@@ -385,7 +391,7 @@ function scoreSeason(users, books, challenges) {
 }
 
 // Everything the dashboard needs, in one request
-async function handleGetSeason(db) {
+async function handleGetSeason(db, username) {
   const [users, books, challenges] = await Promise.all([
     db.collection('users').find({}, { projection: { _id: 0, username: 1 } }).toArray(),
     db.collection('books').find(seasonBooksQuery()).sort({ addedAt: 1 }).toArray(),
@@ -404,6 +410,8 @@ async function handleGetSeason(db) {
     leaderboard,
     books: scoredBooks,
     challenges: challenges.filter((c) => c.month === month),
+    // Challenges this member posted, for any month, so they can edit them
+    myChallenges: challenges.filter((c) => c.challenger === username).sort((a, b) => a.month - b.month),
   };
 }
 
@@ -494,6 +502,75 @@ async function handleDeleteBook(db, username, { bookId }) {
   const result = await db.collection('books').deleteOne({ _id: new ObjectId(bookId), reader: username });
   if (result.deletedCount === 0) {
     return { error: 'Book not found' };
+  }
+
+  return { success: true };
+}
+
+// ---------- Challenges ----------
+// Checks a challenge's details. Returns { error } or { challenge } with cleaned-up values.
+function validateChallenge(input) {
+  const clean = (value) => (typeof value === 'string' ? value.trim() : '');
+  const month = Number(input.month);
+  const book = clean(input.book);
+  const author = clean(input.author);
+  const theme = clean(input.theme);
+  const deadline = clean(input.deadline);
+  const description = clean(input.description);
+  const pages = input.pages === null || input.pages === undefined || input.pages === '' ? null : Number(input.pages);
+
+  if (!Number.isInteger(month) || month < 1 || month > 12) {
+    return { error: 'Pick a month' };
+  }
+  if (!book) {
+    return { error: 'Book is required' };
+  }
+  if (book.length > 200 || author.length > 200) {
+    return { error: 'Book and author must be 200 characters or fewer' };
+  }
+  if (pages !== null && (!Number.isInteger(pages) || pages < 1 || pages > 10000)) {
+    return { error: 'Pages must be a whole number between 1 and 10,000' };
+  }
+  if (theme.length > 100 || deadline.length > 40) {
+    return { error: 'Theme must be 100 characters or fewer, and deadline 40 or fewer' };
+  }
+  if (description.length > 600) {
+    return { error: 'Description must be 600 characters or fewer' };
+  }
+
+  return { challenge: { month, book, author, pages, theme, deadline, description } };
+}
+
+async function handleCreateChallenge(db, username, input) {
+  const { error, challenge } = validateChallenge(input);
+  if (error) return { error };
+
+  const result = await db.collection('challenges').insertOne({
+    year: SEASON,
+    ...challenge,
+    challenger: username, // always the logged-in person, never a name sent by the browser
+    participants: [],
+    createdAt: new Date().toISOString()
+  });
+
+  return { success: true, challengeId: result.insertedId };
+}
+
+async function handleEditChallenge(db, username, { challengeId, ...input }) {
+  if (!challengeId || !ObjectId.isValid(challengeId)) {
+    return { error: 'Challenge ID required' };
+  }
+
+  const { error, challenge } = validateChallenge(input);
+  if (error) return { error };
+
+  // Only changes the challenge if the logged-in person posted it. Participants stay the same.
+  const result = await db.collection('challenges').updateOne(
+    { _id: new ObjectId(challengeId), challenger: username, year: SEASON },
+    { $set: challenge }
+  );
+  if (result.matchedCount === 0) {
+    return { error: 'Challenge not found' };
   }
 
   return { success: true };
