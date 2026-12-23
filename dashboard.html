@@ -515,6 +515,19 @@
       white-space: nowrap;
     }
 
+        /* The list fills the tile, which matches the Categories tile's height */
+    .books-tile {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .books-tile .list {
+      flex: 1 1 0;
+      min-height: 300px;
+      max-height: none;
+      padding-right: 0.5rem; /* keeps points and Edit clear of the scrollbar */
+    }
+
     /* ---------- Categories ---------- */
     .categories {
       list-style: none;
@@ -714,6 +727,12 @@
 
     /* ---------- Responsive ---------- */
     @media (max-width: 960px) {
+
+      .books-tile .list {
+        flex: none;
+        min-height: 0;
+        max-height: 420px;
+      }
 
       .stats-tile,
       .challenge-tile,
