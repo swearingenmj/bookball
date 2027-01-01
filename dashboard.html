@@ -1163,10 +1163,23 @@
       return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
     }
 
+    // Shrinks a long name until it fits its spine. The ellipsis stays as a last resort.
+function fitSpineNames() {
+  document.querySelectorAll('.spine-name').forEach((el) => {
+    el.style.fontSize = '';
+    let size = parseFloat(getComputedStyle(el).fontSize);
+    while (el.scrollHeight > el.clientHeight && size > 10) {
+      size -= 0.5;
+      el.style.fontSize = `${size}px`;
+    }
+  });
+}
+
     // Books are always in leaderboard order: most points first
     function renderShelf() {
       if (!leaderboard.length) {
         $('shelf').innerHTML = '<p class="empty">No books logged yet. The first one starts the shelf.</p>';
+        document.fonts.ready.then(fitSpineNames);
         return;
       }
 
