@@ -9,7 +9,7 @@ const SIGNUP_CODE = process.env.SIGNUP_CODE;
 const SALT_ROUNDS = 10;
 const RESET_TOKEN_MINUTES = 60;
 const SESSION_DAYS = 30;
-const SITE_URL = process.env.URL || 'http://localhost:8888';
+const SITE_URL = process.env.SITE_URL || process.env.URL || 'http://localhost:8888';
 
 const TIME_ZONE = 'America/New_York';
 const SEEN_UPDATE_HOURS = 12; // how often a member's last visit is saved
@@ -24,7 +24,7 @@ const COVER_HOSTS = ['books.google.com', 'covers.openlibrary.org'];
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // Names show on the leaderboard, so keep them to plain characters
-const NAME_PATTERN = /^[A-Za-z0-9 .'-]{2,30}$/;
+const NAME_PATTERN = /^[A-Za-z0-9 .'-]{2,40}$/;
 
 // Actions anyone can call without being logged in
 const PUBLIC_ACTIONS = ['login', 'signup', 'requestPasswordReset', 'resetPassword', 'getSeasonYear'];
@@ -80,6 +80,32 @@ function normalizeEmail(email) {
 
 function hashToken(token) {
   return crypto.createHash('sha256').update(token).digest('hex');
+}
+
+// Turns full names into what everyone sees: the first name, plus just enough of the
+// last name to tell people apart. Two Corys become "Cory B" and "Cory C"; two Cory Bs
+// become "Cory Br" and "Cory Bu". A name without a last name shows as it was typed.
+function displayNames(usernames) {
+  const people = usernames.map((username) => {
+    const words = username.trim().split(/\s+/);
+    const last = words.length > 1 ? words[words.length - 1].replace(/\./g, '') : '';
+    return { username, first: words[0], last };
+  });
+
+  const names = {};
+  for (const person of people) {
+    const sameFirst = people.filter((p) => p !== person && p.first.toLowerCase() === person.first.toLowerCase());
+    if (!sameFirst.length || !person.last) {
+      names[person.username] = person.first;
+      continue;
+    }
+    let k = 1;
+    const clash = () => sameFirst.some((p) => p.last.toLowerCase().startsWith(person.last.slice(0, k).toLowerCase()));
+    while (clash() && k < person.last.length) k++;
+    // Identical last names can't be told apart by letters, so those show the full name
+    names[person.username] = clash() ? person.username : `${person.first} ${person.last.slice(0, k)}`;
+  }
+  return names;
 }
 
 // Sends email from the club Gmail account. EMAIL_USER and EMAIL_APP_PASSWORD are set in Netlify.
@@ -148,7 +174,7 @@ async function getDB() {
 
   const client = new MongoClient(MONGODB_URI);
   await client.connect();
-  const db = client.db('bookball');
+  const db = client.db(process.env.DB_NAME || 'bookball');
 
   // MongoDB deletes expired sessions, reset links and login tries on its own. Safe to run repeatedly.
   await db.collection('sessions').createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
@@ -313,15 +339,18 @@ async function handleSignup(db, { name, email, password, inviteCode }, ip) {
     return { error: 'That invite code isn\'t right. Ask the group for the current code.' };
   }
 
-  name = (name || '').trim();
+  name = (name || '').trim().replace(/\s+/g, ' ');
   email = normalizeEmail(email);
 
   if (!name || !email || !password) {
     return { error: 'Name, email and password are required' };
   }
   if (!NAME_PATTERN.test(name)) {
-    return { error: 'Name must be 2-30 characters: letters, numbers, spaces, periods, apostrophes or hyphens' };
+    return { error: 'Name must be 2-40 characters: letters, numbers, spaces, periods, apostrophes or hyphens' };
   }
+  if (name.split(' ').length < 2) {
+  return { error: 'Enter your first and last name' };
+}
   if (!EMAIL_PATTERN.test(email)) {
     return { error: 'Enter a valid email address' };
   }
@@ -367,13 +396,16 @@ async function handleUpdateAccount(db, username, token, input) {
   const user = await users.findOne({ username });
   if (!user) return { error: 'Account not found' };
 
-  const name = (input.name || '').trim();
+  const name = (input.name || '').trim().replace(/\s+/g, ' ');
   const email = normalizeEmail(input.email);
   const changes = {};
 
   if (name && name !== username) {
     if (!NAME_PATTERN.test(name)) {
-      return { error: 'Name must be 2-30 characters: letters, numbers, spaces, periods, apostrophes or hyphens' };
+      return { error: 'Name must be 2-40 characters: letters, numbers, spaces, periods, apostrophes or hyphens' };
+    }
+    if (name.split(' ').length < 2) {
+      return { error: 'Enter your first and last name' };
     }
     const taken = await users.findOne(
       { username: name, _id: { $ne: user._id } },
@@ -578,6 +610,7 @@ async function handleGetSeason(db, username) {
     month, // which month the challenges are for
     categories: CATEGORIES,
     leaderboard,
+    names: displayNames(users.map((u) => u.username)), // what everyone sees, by account name
     books: scoredBooks,
     challenges: challenges.filter((c) => c.month === month),
     // Challenges this member posted, for any month, so they can edit them
