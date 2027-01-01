@@ -83,10 +83,14 @@ function hashToken(token) {
 }
 
 // Sends email from the club Gmail account. EMAIL_USER and EMAIL_APP_PASSWORD are set in Netlify.
+// One pooled connection is reused for every email, so sending many at once stays fast.
+let transporter = null;
+
 async function sendEmail(message) {
-  const transporter = nodemailer.createTransport({
+  transporter ??= nodemailer.createTransport({
     service: 'gmail',
-    auth: { user: process.env.EMAIL_USER, pass: process.env.EMAIL_APP_PASSWORD }
+    pool: true,
+    auth: { user: process.env.EMAIL_USER, pass: process.env.EMAIL_APP_PASSWORD },
   });
   await transporter.sendMail({ from: `Bookball <${process.env.EMAIL_USER}>`, ...message });
 }
@@ -732,12 +736,13 @@ async function handleCreateChallenge(db, username, input) {
   return { success: true, challengeId: result.insertedId };
 }
 
-// Tells members about a new challenge, except those who turned challenge emails off
+// Tells members about a new challenge, except those who turned challenge emails off.
+// Each member gets their own copy, addressed to them, which spam filters trust far more than one BCC'd email.
 async function emailNewChallenge(db, username, c) {
   const members = await db.collection('users')
-    .find({ emailChallenges: { $ne: false } }, { projection: { _id: 0, email: 1 } }).toArray();
-  const emails = members.map((m) => m.email).filter(Boolean);
-  if (!emails.length) return;
+    .find({ emailChallenges: { $ne: false } }, { projection: { _id: 0, email: 1, username: 1 } }).toArray();
+  const recipients = members.filter((m) => m.email);
+  if (!recipients.length) return;
 
   const month = new Date(2000, c.month - 1).toLocaleString('en-US', { month: 'long' });
   const details = [
@@ -747,12 +752,15 @@ async function emailNewChallenge(db, username, c) {
     c.deadline && `Due ${c.deadline}`,
   ].filter(Boolean).join('\n');
 
-  await sendEmail({
-    to: process.env.EMAIL_USER,
-    bcc: emails, // everyone gets it, but nobody sees anyone else's address
+  const results = await Promise.allSettled(recipients.map((m) => sendEmail({
+    to: m.email,
     subject: `New Bookball challenge: ${c.book}`,
-    text: `${username} posted a challenge for ${month}: ${c.book}\n\n${details}${c.description ? `\n\n${c.description}` : ''}\n\nJoin it from the dashboard: ${SITE_URL}/dashboard.html\n\n---\nDon’t want challenge emails? Turn them off under Account: ${SITE_URL}/dashboard.html#account`
-  });
+    text: `Hi ${m.username},\n\n${username} posted a challenge for ${month}: ${c.book}\n\n${details}${c.description ? `\n\n${c.description}` : ''}\n\nJoin it from the dashboard: ${SITE_URL}/dashboard.html\n\n---\nDon’t want challenge emails? Turn them off under Account: ${SITE_URL}/dashboard.html#account`,
+  })));
+
+  // A few failed emails don't stop the rest; the count goes to the Netlify function log
+  const failed = results.filter((r) => r.status === 'rejected');
+  if (failed.length) console.error(`${failed.length} challenge emails failed:`, failed[0].reason);
 }
 
 async function handleEditChallenge(db, username, { challengeId, ...input }) {
