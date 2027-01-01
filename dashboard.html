@@ -250,7 +250,6 @@
 
     .spine-name {
   writing-mode: vertical-rl;
-  transform: rotate(180deg);
   text-transform: uppercase;
   font-weight: 700;
   font-stretch: 110%;
@@ -970,10 +969,10 @@
     <div class="message" id="accountMessage" role="status"></div>
     <form id="detailsForm">
       <div class="field">
-        <label for="accountName">Name</label>
-        <input type="text" id="accountName" autocomplete="nickname" maxlength="30" required>
-        <p class="hint">What everyone sees in the standings.</p>
-      </div>
+  <label for="accountName">Full name</label>
+  <input type="text" id="accountName" autocomplete="name" maxlength="40" required>
+  <p class="hint">Everyone sees your first name, plus a last initial if someone shares it.</p>
+</div>
       <div class="field">
         <label for="accountEmail">Email</label>
         <input type="email" id="accountEmail" autocomplete="email" required>
@@ -1048,11 +1047,13 @@
     let chosenCover = null;         // cover link for the book form
     let challengeCover = null;      // cover link for the challenge form
     let lastRefresh = 0;
+    let names = {};                 // what everyone sees, by account name
 
     // ---------- Helpers ----------
     const $ = (id) => document.getElementById(id);
     const round = (n) => Math.round((n || 0) * 100) / 100;
     const monthName = (n) => new Date(2000, n - 1).toLocaleString('en-US', { month: 'long' });
+    const displayName = (username) => names[username] || username;
 
     // Makes text safe to put in the page, so a book title can't inject code
     function escapeHtml(value) {
@@ -1234,8 +1235,8 @@ function renderShelf() {
   <button class="spine"
           style="height:${height}px; width:${width}px; --spine:${look.bg}; --spine-text:${look.text}; --band:${look.band};"
           data-reader="${escapeHtml(name)}"
-          aria-label="${escapeHtml(name)}, rank ${i + 1}, ${round(reader.points)} points">
-    <span class="spine-name">${escapeHtml(name)}</span>
+          aria-label="${escapeHtml(displayName(name))}, rank ${i + 1}, ${round(reader.points)} points">
+<span class="spine-name">${escapeHtml(displayName(name))}</span>
     <span class="spine-points">${Math.round(reader.points)}</span>
   </button>`;
   }).join('');
@@ -1308,13 +1309,13 @@ function renderShelf() {
               <div>
                 <p class="item-title">${escapeHtml(c.book)}</p>
                 ${details ? `<p class="item-sub">${details}</p>` : ''}
-                <p class="item-sub">Challenged by ${escapeHtml(c.challenger)}${c.deadline ? ', due ' + escapeHtml(c.deadline) : ''}</p>
+                <p class="item-sub">Challenged by ${escapeHtml(displayName(c.challenger))}${c.deadline ? ', due ' + escapeHtml(c.deadline) : ''}</p>              
               </div>
             </div>
             ${c.description ? `<details class="challenge-description"><summary>About the book</summary>${escapeHtml(c.description)}</details>` : ''}
             <div class="challenge-actions">${actions}</div>
             ${people.length ? `<ul class="list">${people.map((p) => `
-              <li><span>${escapeHtml(p.reader)}</span><span class="item-sub">${statusText[p.status]}</span></li>`).join('')}</ul>` : ''}
+              <li><span>${escapeHtml(displayName(p.reader))}</span><span class="item-sub">${statusText[p.status]}</span></li>`).join('')}</ul>` : ''}
           </div>`;
       }).join('');
     }
@@ -1388,7 +1389,7 @@ function renderShelf() {
       const books = allBooks.filter((b) => b.reader === username);
       const rank = leaderboard.indexOf(reader) + 1;
 
-      $('readerName').textContent = username;
+      $('readerName').textContent = displayName(username);
       $('readerStats').textContent =
         `Rank ${rank}, ${round(reader.points)} points, ${books.length} books, ${reader.pagesCount.toLocaleString()} pages, ${reader.challengesCompleted} challenges`;
       $('readerBooks').innerHTML = books.length ? books.map((book) => bookRow(book)).join('') : '<li class="empty">No books yet.</li>';
@@ -1532,9 +1533,11 @@ function renderShelf() {
         currentMonth = season.month;
         myChallenges = season.myChallenges || [];
         me = season.me || {};
+
         showSeasonYear(season.season);
         const myBooks = allBooks.filter((b) => b.reader === currentUser);
-
+        names = season.names || {};
+$('userInfo').textContent = displayName(currentUser);
         renderShelf();
         renderStats(myBooks);
         renderMyBooks(myBooks);
@@ -1767,7 +1770,7 @@ function renderShelf() {
 
         currentUser = result.username;
         localStorage.setItem('session', JSON.stringify({ username: currentUser, token: sessionToken }));
-        $('userInfo').textContent = currentUser;
+        $('userInfo').textContent = displayName(currentUser);
         ['accountNewPassword', 'accountConfirmPassword', 'accountCurrentPassword'].forEach((id) => { $(id).value = ''; });
         show('Saved.', 'success');
         await refreshDashboard();
@@ -1807,7 +1810,7 @@ function renderShelf() {
     if (loadSession()) {
       // Shows the beta notice until midnight Jan 1, Eastern
       if (Date.now() < Date.UTC(2027, 0, 1, 5)) $('betaBanner').hidden = false;
-      $('userInfo').textContent = currentUser;
+      $('userInfo').textContent = displayName(currentUser);
 
       refreshDashboard().then(() => {
         // The challenge email links to dashboard.html#account
