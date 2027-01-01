@@ -220,8 +220,8 @@ exports.handler = async (event) => {
         result = await handleRequestPasswordReset(db, data);
         break;
       case 'resetPassword':
-        result = await handleResetPassword(db, data);
-        break;
+  result = await handleResetPassword(db, { ...data, token });
+  break;
       case 'logout':
         result = await handleLogout(db, token);
         break;
