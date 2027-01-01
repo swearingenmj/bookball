@@ -9,7 +9,7 @@ const SIGNUP_CODE = process.env.SIGNUP_CODE;
 const SALT_ROUNDS = 10;
 const RESET_TOKEN_MINUTES = 60;
 const SESSION_DAYS = 30;
-const SITE_URL = process.env.URL || 'http://localhost:8888';
+const SITE_URL = process.env.SITE_URL || process.env.URL || 'http://localhost:8888';
 
 const TIME_ZONE = 'America/New_York';
 const SEEN_UPDATE_HOURS = 12; // how often a member's last visit is saved
@@ -148,7 +148,7 @@ async function getDB() {
 
   const client = new MongoClient(MONGODB_URI);
   await client.connect();
-  const db = client.db('bookball');
+  const db = client.db(process.env.DB_NAME || 'bookball');
 
   // MongoDB deletes expired sessions, reset links and login tries on its own. Safe to run repeatedly.
   await db.collection('sessions').createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
