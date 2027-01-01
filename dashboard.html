@@ -237,37 +237,30 @@
       transform: translateY(-8px);
     }
 
-    /* Two bands on every spine, like the reference shelf */
-    .spine::before,
-    .spine::after {
-      content: '';
-      position: absolute;
-      left: 0;
-      right: 0;
-      height: var(--band-size);
-      background: var(--band);
-    }
-
-    .spine::before {
-      top: 0.625rem;
-    }
-
-    .spine::after {
-      bottom: 2rem;
-    }
+    /* One thin band near the top of each spine */
+.spine::before {
+  content: '';
+  position: absolute;
+  top: 0.75rem;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--band);
+}
 
     .spine-name {
-      writing-mode: vertical-rl;
-      transform: rotate(180deg);
-      font-weight: 700;
-      font-stretch: 115%;
-      letter-spacing: 0.08em;
-      font-size: 0.9375rem;
-      white-space: nowrap;
-      max-height: calc(100% - 4.5rem);
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  text-transform: uppercase;
+  font-weight: 700;
+  font-stretch: 110%;
+  letter-spacing: 0.16em;
+  font-size: 0.8125rem;
+  white-space: nowrap;
+  max-height: calc(100% - 4rem);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 
     .spine-points {
       font-size: 0.75rem;
@@ -1134,20 +1127,48 @@
       document.title = `Bookball ${text}`;
     }
 
-    // Spine colors, from the reference shelf
-    const SPINE_PALETTE = [
-      { bg: '#E63B2E', text: '#FFFFFF', band: '#8E1C14' }, // red
-      { bg: '#F59B3A', text: '#05030B', band: '#FFD36E' }, // orange
-      { bg: '#0F9AA8', text: '#05030B', band: '#075A63' }, // teal
-      { bg: '#0B5D4B', text: '#FFFFFF', band: '#8CC9B8' }, // dark green
-      { bg: '#4A3A8C', text: '#FFFFFF', band: '#2A1F57' }, // purple
-      { bg: '#8C78B4', text: '#FFFFFF', band: '#5B4885' }, // lavender
-      { bg: '#8CC152', text: '#05030B', band: '#4E7F22' }, // light green
-      { bg: '#FFC94D', text: '#05030B', band: '#F07A2E' }, // yellow
-      { bg: '#F26849', text: '#05030B', band: '#A8331C' }, // coral
-      { bg: '#8FCAD3', text: '#05030B', band: '#2C7F8C' }, // light blue
-      { bg: '#E9E1CE', text: '#05030B', band: '#4A3A8C' }, // cream
-    ];
+    // Spine colors: 16 blues and grays, so each reader gets their own.
+// Each band is a shade of its own spine. Light spines use navy text.
+const SPINE_PALETTE = [
+  // Deep blues
+  { bg: '#1C1F5E', text: '#FFFFFF', band: '#3A3FA3' }, // navy
+  { bg: '#2E3A59', text: '#FFFFFF', band: '#46557A' }, // ink blue
+  { bg: '#2C308C', text: '#FFFFFF', band: '#4A4FB5' }, // brand blue
+  { bg: '#3B4FA8', text: '#FFFFFF', band: '#2C3C8A' }, // cobalt
+  { bg: '#4A4FB5', text: '#FFFFFF', band: '#363AA0' }, // indigo
+  { bg: '#3E5C86', text: '#FFFFFF', band: '#2F4A6E' }, // denim
+  // Middle blues
+  { bg: '#5A7FA8', text: '#FFFFFF', band: '#46698F' }, // steel blue
+  { bg: '#6C8EBF', text: '#FFFFFF', band: '#587AAB' }, // cornflower
+  { bg: '#7479CC', text: '#FFFFFF', band: '#5C61B8' }, // periwinkle
+  // Light blues
+  { bg: '#8DA4C4', text: '#1C1F5E', band: '#7189AE' }, // dusty blue
+  { bg: '#A9ACE0', text: '#1C1F5E', band: '#8C90D0' }, // pale periwinkle
+  { bg: '#B7C9E2', text: '#1C1F5E', band: '#98AFCF' }, // powder blue
+  // Grays
+  { bg: '#4A5568', text: '#FFFFFF', band: '#3A4354' }, // slate
+  { bg: '#6B7280', text: '#FFFFFF', band: '#575D69' }, // gray
+  { bg: '#9CA3AF', text: '#1C1F5E', band: '#858C99' }, // light gray
+  { bg: '#C9CED8', text: '#1C1F5E', band: '#B0B6C2' }, // pale gray
+];
+
+// Makes a new blue or gray for readers beyond the ones in SPINE_PALETTE.
+// n counts up from 0. Each step lands in the biggest gap left by earlier colors,
+// so no two end up close together.
+function generatedSpine(n) {
+  const a = (0.5 + n * 0.7548776662) % 1;
+  const b = (0.5 + n * 0.5698402910) % 1;
+  const gray = n % 4 === 3;                                  // every fourth one is a gray
+  const hue = Math.round(212 + a * 28);                      // 212° to 240°: blue only
+  const sat = Math.round(gray ? 6 + a * 8 : 30 + a * 30);
+  const light = Math.round(28 + b * 52);                     // 28% to 80%: never near black or white
+  const dark = light < 55;
+  return {
+    bg: `hsl(${hue} ${sat}% ${light}%)`,
+    text: dark ? '#FFFFFF' : '#1C1F5E',
+    band: `hsl(${hue} ${sat}% ${light + (dark ? 10 : -10)}%)`,
+  };
+}
 
     function hashName(text) {
       let hash = 0;
@@ -1162,6 +1183,27 @@
       h = Math.imul(h ^ (h >>> 16), 0x45d9f3b);
       return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
     }
+
+    // Gives every reader their own spine color. The first readers share out SPINE_PALETTE:
+// each name starts at its usual color, and takes the next free one if that's taken.
+// Once the palette runs out, new colors are generated.
+// Names go in alphabetical order so colors stay the same from visit to visit.
+function spineColors(names) {
+  const taken = new Set();
+  const colors = {};
+  let extra = 0;
+  [...names].sort().forEach((name) => {
+    if (taken.size < SPINE_PALETTE.length) {
+      let i = Math.floor(seeded(name, 'color') * SPINE_PALETTE.length);
+      while (taken.has(i)) i = (i + 1) % SPINE_PALETTE.length;
+      taken.add(i);
+      colors[name] = SPINE_PALETTE[i];
+    } else {
+      colors[name] = generatedSpine(extra++);
+    }
+  });
+  return colors;
+}
 
     // Shrinks a long name until it fits its spine. The ellipsis stays as a last resort.
 function fitSpineNames() {
@@ -1178,6 +1220,7 @@ function fitSpineNames() {
     // Books are always in leaderboard order: most points first
     function renderShelf() {
       if (!leaderboard.length) {
+        const colors = spineColors(leaderboard.map((r) => r.username));
         $('shelf').innerHTML = '<p class="empty">No books logged yet. The first one starts the shelf.</p>';
         document.fonts.ready.then(fitSpineNames);
         return;
@@ -1187,11 +1230,10 @@ function fitSpineNames() {
         const name = reader.username;
         const height = Math.round(190 + seeded(name, 'height') * 80); // 190 to 270px
         const width = Math.round(40 + seeded(name, 'width') * 26);    // 40 to 66px
-        const look = SPINE_PALETTE[Math.floor(seeded(name, 'color') * SPINE_PALETTE.length)];
-        const band = 4 + Math.floor(seeded(name, 'band') * 3) * 3;   // 4, 7 or 10px
+        const look = colors[name];
         return `
       <button class="spine"
-              style="height:${height}px; width:${width}px; --spine:${look.bg}; --spine-text:${look.text}; --band:${look.band}; --band-size:${band}px"
+              style="height:${height}px; width:${width}px; --spine:${look.bg}; --spine-text:${look.text}; --band:${look.band};"
               data-reader="${escapeHtml(name)}"
               aria-label="${escapeHtml(name)}, rank ${i + 1}, ${round(reader.points)} points">
         <span class="spine-name">${escapeHtml(name)}</span>
