@@ -32,37 +32,43 @@ const PUBLIC_ACTIONS = ['login', 'signup', 'requestPasswordReset', 'resetPasswor
 // ---------- Season rules ----------
 // SEASON is the only place the year is set. Every page, category name and date filter reads it.
 // Only books logged during SEASON (Eastern time) count toward the standings.
-const SEASON = 2026;
+const SEASON = 2027;
 
 const BOOK_POINTS = 0.25;      // every book
 const PAGE_POINTS = 0.005;     // per page
 const MIN_PAGES = 50;          // shorter books can't be logged
 const CHALLENGE_POINTS = 1;    // per finished challenge; not finishing costs nothing
 
-// points: earned for each book in the category, up to max books.
+// Every category can be claimed once. Points are tiered to reward reading outside your usual picks.
 // minPages: the category only applies to books at least this long.
 const CATEGORIES = [
-  { label: `A book published in ${SEASON}`, points: 1, max: 2 },
-  { label: 'A book that was banned at some point', points: 1, max: 2 },
-  { label: 'A book published outside of the top 4 publishing countries', points: 1, max: 2 },
-  { label: `A book that was a ${SEASON - 1} National Book Award finalist or winner`, points: 1, max: 2 },
-  { label: 'A book that is considered a "classic"', points: 1, max: 1 },
-  { label: 'The final book of a series (at least 3 books)', points: 1, max: 1 },
-  { label: 'A book that changes or challenges your perspective', points: 1, max: 2 },
-  { label: "A book you've been meaning to read forever", points: 1, max: 2 },
-  { label: 'A book with a female main character and female author', points: 2, max: 1 },
-  { label: 'A book by a woman of color, written after 2001', points: 2, max: 1 },
-  { label: 'A book by an author who identifies as LGBTQ+', points: 2, max: 1 },
-  { label: 'A book you read for pure joy or silliness', points: 1, max: 1 },
+  // Tier 1: 1 point
+  { label: `A book published in ${SEASON}`, points: 1, max: 1 },
+  { label: 'A book that is 500+ pages', points: 1, max: 1, minPages: 500 },
+  { label: 'A book that is set outside of the USA', points: 1, max: 1 },
+  { label: 'A book that changes or challenges your perspective', points: 1, max: 1 },
+  { label: "A book you've been meaning to read forever", points: 1, max: 1 },
+  { label: 'A book read and discussed with a fellow participant', points: 1, max: 1 },
   { label: 'A non-fiction book', points: 1, max: 1 },
-  { label: 'A book about social justice or inclusion', points: 1, max: 1 },
-  { label: 'A book that is set outside of the USA', points: 1, max: 2 },
-  { label: 'A romance written by a person of color', points: 2, max: 1 },
+  { label: 'A book you read for pure joy or silliness', points: 1, max: 1 },
   { label: 'A book for self-improvement or to learn a skill', points: 1, max: 1 },
-  { label: 'A book read and discussed with a fellow participant', points: 1, max: 2 },
-  { label: 'A book that is 500+ pages', points: 2, max: 2, minPages: 500 },
-  { label: 'A book that is 750+ pages', points: 3, max: 2, minPages: 750 },
-  { label: 'A book read in or translated from another language', points: 1, max: 2 },
+  { label: 'The final book of a series (at least 3 books)', points: 1, max: 1 },
+  { label: 'A book you read on vacation', points: 1, max: 1 },
+  { label: 'A book that has been adapted into a TV show or movie', points: 1, max: 1 },
+  { label: 'A book you borrowed from the library or a friend', points: 1, max: 1 },
+  // Tier 2: 2 points
+  { label: 'A book with a female main character and female author', points: 2, max: 1 },
+  { label: 'A book about social justice or inclusion', points: 2, max: 1 },
+  { label: 'A book by an author who identifies as LGBTQ+', points: 2, max: 1 },
+  { label: 'A book by a woman of color, written after 2001', points: 2, max: 1 },
+  { label: 'A book that is considered a "classic"', points: 2, max: 1 },
+  { label: 'A book that was banned at some point', points: 2, max: 1 },
+  { label: 'A book that is 750+ pages', points: 2, max: 1, minPages: 750 },
+  // Tier 3: 3 points
+  { label: 'A romance written by a person of color', points: 3, max: 1 },
+  { label: 'A book published outside of the top 4 publishing countries', points: 3, max: 1 },
+  { label: `A book that was a ${SEASON - 1} National Book Award finalist or winner`, points: 3, max: 1 },
+  { label: 'A book read in or translated from another language', points: 3, max: 1 },
 ];
 
 const CATEGORY_BY_LABEL = Object.fromEntries(CATEGORIES.map((c) => [c.label, c]));
