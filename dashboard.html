@@ -528,6 +528,23 @@
       padding-right: 0.5rem; /* keeps points and Edit clear of the scrollbar */
     }
 
+    .add-btn {
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: 50%;
+  background: var(--blue);
+  color: var(--white);
+  font-size: 1.5rem;
+  line-height: 1;
+  cursor: pointer;
+  flex: none;
+}
+
+.add-btn:hover {
+  background: var(--blue-light);
+}
+
     /* ---------- Categories ---------- */
     .categories {
       list-style: none;
@@ -831,7 +848,7 @@
     <section class="tile challenge-tile">
       <div class="tile-head">
         <h2 id="challengeHeading">Monthly challenge</h2>
-        <button class="link-button" id="newChallengeBtn">New challenge</button>
+        <button class="add-btn" id="newChallengeBtn" aria-label="New challenge" title="New challenge">+</button>
       </div>
       <div id="challenges"><p class="empty">Loading challenges…</p></div>
       <div id="myChallenges"></div>
