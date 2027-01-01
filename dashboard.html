@@ -1218,29 +1218,29 @@ function fitSpineNames() {
 }
 
     // Books are always in leaderboard order: most points first
-    function renderShelf() {
-      if (!leaderboard.length) {
-        const colors = spineColors(leaderboard.map((r) => r.username));
-        $('shelf').innerHTML = '<p class="empty">No books logged yet. The first one starts the shelf.</p>';
-        document.fonts.ready.then(fitSpineNames);
-        return;
-      }
+function renderShelf() {
+  if (!leaderboard.length) {
+    $('shelf').innerHTML = '<p class="empty">No books logged yet. The first one starts the shelf.</p>';
+    return;
+  }
 
-      $('shelf').innerHTML = leaderboard.map((reader, i) => {
-        const name = reader.username;
-        const height = Math.round(190 + seeded(name, 'height') * 80); // 190 to 270px
-        const width = Math.round(40 + seeded(name, 'width') * 26);    // 40 to 66px
-        const look = colors[name];
-        return `
-      <button class="spine"
-              style="height:${height}px; width:${width}px; --spine:${look.bg}; --spine-text:${look.text}; --band:${look.band};"
-              data-reader="${escapeHtml(name)}"
-              aria-label="${escapeHtml(name)}, rank ${i + 1}, ${round(reader.points)} points">
-        <span class="spine-name">${escapeHtml(name)}</span>
-        <span class="spine-points">${Math.round(reader.points)}</span>
-      </button>`;
-      }).join('');
-    }
+  const colors = spineColors(leaderboard.map((r) => r.username));
+  $('shelf').innerHTML = leaderboard.map((reader, i) => {
+    const name = reader.username;
+    const height = Math.round(190 + seeded(name, 'height') * 80); // 190 to 270px
+    const width = Math.round(40 + seeded(name, 'width') * 26);    // 40 to 66px
+    const look = colors[name];
+    return `
+  <button class="spine"
+          style="height:${height}px; width:${width}px; --spine:${look.bg}; --spine-text:${look.text}; --band:${look.band};"
+          data-reader="${escapeHtml(name)}"
+          aria-label="${escapeHtml(name)}, rank ${i + 1}, ${round(reader.points)} points">
+    <span class="spine-name">${escapeHtml(name)}</span>
+    <span class="spine-points">${Math.round(reader.points)}</span>
+  </button>`;
+  }).join('');
+  document.fonts.ready.then(fitSpineNames);
+}
 
     function renderStats(myBooks) {
       const rank = leaderboard.findIndex((r) => r.username === currentUser) + 1;
